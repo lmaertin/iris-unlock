@@ -4,7 +4,6 @@
 
 ECHOD=/rom/usr/local/bin/echod
 PIDFILE=/var/run/echod.pid
-LOGFILE=/tmp/echod.log
 
 # Services to stop: Alexa and all related daemons.
 ALEXA_SERVICES="S48avs S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify"
@@ -14,24 +13,19 @@ stop_alexa() {
         [ -x /etc/init.d/$svc ] && /etc/init.d/$svc stop >/dev/null 2>&1
     done
     killall -q SampleApp avs_moniter.sh ace_eventmgr initDB 2>/dev/null
-    # Stop the Lenovo light daemon so it doesn't fight with echod over the display.
     killall -q lightDaemon 2>/dev/null
 }
 
-# Reconfigure wpa_supplicant control socket for techo5's wifi library.
 setup_wifi() {
     if [ ! -d /run/wpa ]; then
         mkdir -p /run/wpa
     fi
-    # If wpa_supplicant is running with the stock control dir, tell it about the techo5 one too.
     if [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /run/wpa/wlan0 ]; then
         ln -sf /var/run/wpa_supplicant/wlan0 /run/wpa/wlan0
     fi
 }
 
 sync_ntp() {
-    # The stock ntpdate.sh waits on FFS_AUTH_COMPLETE (Alexa auth), which never comes.
-    # Run ntpdate ourselves once WiFi is up.
     NTPSERVERS=""
     [ -r /etc/default/ntpd ] && . /etc/default/ntpd
     [ -z "$NTPSERVERS" ] && NTPSERVERS="0.pool.ntp.org 1.pool.ntp.org"
@@ -61,7 +55,6 @@ stop() {
     if [ -f $PIDFILE ]; then
         kill $(cat $PIDFILE) 2>/dev/null
     fi
-    # Kill any remaining echod in case PID file was stale.
     for pid in $(ps | grep "echod run" | grep -v grep | awk '{print $1}'); do
         kill $pid 2>/dev/null
     done
