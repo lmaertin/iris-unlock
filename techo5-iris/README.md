@@ -1,0 +1,98 @@
+# techo5 Iris Port
+
+Port of [techo5-dot](https://github.com/HuskerMinion/techo5-dot) (echod) to the **Lenovo Smart Clock Essential with Alexa** (CD-4N342Y, codename "Iris").
+
+This turns the Iris into a Home Assistant voice satellite via ESPHome API, the same way techo5 works on Echo Dots.
+
+## Hardware
+
+- **SoC**: Amlogic A113X (AXG), 4x Cortex-A53, aarch64
+- **OS**: Buildroot (not Android/Fire OS)
+- **Display**: IS31FL3279 at I2C 0x34 — drives both the 7-segment clock and 5 RGB LEDs
+- **Speaker**: TAS5805M amplifier at I2C 0x31, PCM playback on hw:0,0
+- **Microphones**: PDM array on hw:0,1, S32_LE, 4 channels (2 active + 2 dead lanes)
+- **WiFi**: BCM43456 (AP6256), SDIO, dual-band, managed by wpa_supplicant
+- **Buttons**: Vol- (114), Vol+ (115), Mic Mute (473 via mc3416 accelerometer), Action/Alarm (116)
+- **Mute**: Software-only (no hardware GPIO mute line like Echo Dots)
+
+## Files
+
+These files go into techo5's `echod/internal/` tree. Build with `-tags dot,iris`.
+
+### New files (drop in)
+
+| File | techo5 path | Purpose |
+|------|-------------|---------|
+| `hardware/mic/device_iris.go` | `hardware/mic/` | PDM capture at S32_LE, repacks to S24_3LE |
+| `hardware/segclock/iris.go` | `hardware/segclock/` | IS31FL3279 clock display backend |
+| `hardware/segclock/iris_stub.go` | `hardware/segclock/` | Stub for non-iris builds |
+| `hardware/led/iris.go` | `hardware/led/` | 5 RGB LEDs mapped from 12 techo5 segments |
+| `hardware/led/iris_stub.go` | `hardware/led/` | Stub for non-iris builds |
+| `hardware/speaker/paths_iris.go` | `hardware/speaker/` | Speaker config (device 0, TAS5805M) |
+| `hardware/gpio/gpio_iris.go` | `hardware/gpio/` | Software-only mute stubs |
+| `hardware/privacy/platform_iris.go` | `hardware/privacy/` | Software mute platform |
+| `hardware/buttons/codes_iris.go` | `hardware/buttons/` | Button keycode mapping |
+| `layout/iris.go` | `layout/` | `Iris() bool` returns true |
+| `layout/iris_stub.go` | `layout/` | `Iris() bool` returns false |
+| `layout/board_iris.go` | `layout/` | Board detection ("iris") |
+| `init/S99techo5` | *(device: `/etc/init.d/`)* | Init script: stops Alexa, syncs NTP, starts echod |
+
+### Existing files that need `!iris` added to their build tag
+
+These files in techo5 must have `&& !iris` appended to their `//go:build` constraint so the iris-specific replacements compile instead:
+
+| File | Original tag | New tag |
+|------|-------------|---------|
+| `hardware/mic/device_dot.go` | `dot && !donut && !cannoli` | `dot && !donut && !cannoli && !iris` |
+| `hardware/speaker/paths_dot.go` | `dot && !donut && !cannoli` | `dot && !donut && !cannoli && !iris` |
+| `hardware/speaker/paths_dot_test.go` | `dot && !donut && !cannoli` | `dot && !donut && !cannoli && !iris` |
+| `hardware/speaker/paths_radar_dot.go` | `dot && !donut && !cannoli` | `dot && !donut && !cannoli && !iris` |
+| `hardware/speaker/paths_radar_dot_test.go` | `dot && !donut && !cannoli` | `dot && !donut && !cannoli && !iris` |
+| `hardware/gpio/gpio.go` | `dot` | `dot && !iris` |
+| `hardware/privacy/platform_dot.go` | `dot && !donut && !cannoli` | `dot && !donut && !cannoli && !iris` |
+| `hardware/buttons/codes_dot.go` | `dot` | `dot && !iris` |
+| `layout/board_dot.go` | `dot && !cannoli` | `dot && !cannoli && !iris` |
+
+### Other modifications
+
+- **`hardware/segclock/segclock.go`**: Added `altBackend` interface and dispatch in `Show()`, `ShowFace()`, `Off()`, `Find()`
+- **`hardware/led/led.go`**: Added `iris bool` field to `Ring`, iris dispatch in `SetFrame()`, `findIrisRing()` call in `New()`
+- **`hardware/mic/cancel.go`**: Added `Refs == 0` guard in `referenceInto()`
+- **`layout/mac_idme.go`**: Added `Iris()` to MAC fallback condition (like Sparrow)
+
+## Building
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags "dot,iris" -o echod-iris ./cmd/echod
+```
+
+## Deploying
+
+```bash
+adb shell "mount -o remount,rw /rom"
+adb push echod-iris /rom/usr/local/bin/echod
+adb push init/S99techo5 /rom/etc/init.d/S99techo5
+adb shell "chmod +x /rom/usr/local/bin/echod /rom/etc/init.d/S99techo5"
+adb shell "/etc/init.d/S99techo5 start"
+```
+
+echod starts on port 6053 (ESPHome API) and 8928 (sendspin). Add it in Home Assistant as an ESPHome device.
+
+## What works
+
+- Clock display (7-segment time via IS31FL3279)
+- LED ring (5 LEDs, mapped from techo5's 12-segment model)
+- Speaker (TAS5805M, 440Hz test tone confirmed)
+- Microphones (2 active PDM mics, S32_LE→S24_3LE conversion)
+- Software mute (mc3416 mute button key 473)
+- Volume buttons, action button
+- WiFi management (wpa_supplicant via ESPHome API)
+- ESPHome/Home Assistant integration
+- NTP time sync (after WiFi connects)
+
+## What's not implemented
+
+- AW20108 auxiliary display controller (I2C 0x3a, no driver bound)
+- Light sensor ALS (STK3311 at 0x48, photodiode reads 0 — likely blocked by hardware)
+
+See [echod_test_results.md](echod_test_results.md) for detailed hardware test results.
