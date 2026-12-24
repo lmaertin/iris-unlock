@@ -1,0 +1,90 @@
+#!/bin/sh
+# techo5 init script for the Lenovo Smart Clock Essential (Iris)
+# Stops Alexa services and starts echod.
+
+ECHOD=/rom/echod
+PIDFILE=/var/run/echod.pid
+
+# Services to stop: Alexa and all related daemons.
+ALEXA_SERVICES="S48avs S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify"
+
+stop_alexa() {
+    for svc in $ALEXA_SERVICES; do
+        [ -x /etc/init.d/$svc ] && /etc/init.d/$svc stop >/dev/null 2>&1
+    done
+    killall -q SampleApp avs_moniter.sh ace_eventmgr initDB 2>/dev/null
+    killall -q lightDaemon ledmngr lpsensor gsensor 2>/dev/null
+}
+
+setup_wifi() {
+    if [ ! -d /run/wpa ]; then
+        mkdir -p /run/wpa
+    fi
+    if [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /run/wpa/wlan0 ]; then
+        ln -sf /var/run/wpa_supplicant/wlan0 /run/wpa/wlan0
+    fi
+}
+
+setup_bluetooth() {
+    if ! pidof bluealsa >/dev/null 2>&1; then
+        bluealsa -p a2dp-sink &
+    fi
+}
+
+sync_ntp() {
+    NTPSERVERS=""
+    [ -r /etc/default/ntpd ] && . /etc/default/ntpd
+    [ -z "$NTPSERVERS" ] && NTPSERVERS="0.pool.ntp.org 1.pool.ntp.org"
+    for i in 1 2 3 4 5; do
+        ntpdate -b $NTPSERVERS >/dev/null 2>&1 && break
+        sleep 2
+    done
+}
+
+start() {
+    echo "techo5: stopping Alexa services..."
+    stop_alexa
+
+    echo "techo5: setting up WiFi..."
+    setup_wifi
+
+    echo "techo5: syncing time..."
+    sync_ntp &
+
+    echo "techo5: starting Bluetooth audio..."
+    setup_bluetooth
+
+    echo "techo5: starting echod..."
+    start-stop-daemon -S -b -m -p $PIDFILE -a $ECHOD -- run
+    echo "techo5: started (pid $(cat $PIDFILE 2>/dev/null))"
+}
+
+stop() {
+    echo "techo5: stopping echod..."
+    if [ -f $PIDFILE ]; then
+        kill $(cat $PIDFILE) 2>/dev/null
+    fi
+    for pid in $(ps | grep "echod run" | grep -v grep | awk '{print $1}'); do
+        kill $pid 2>/dev/null
+    done
+    sleep 1
+    rm -f $PIDFILE
+}
+
+case "$1" in
+    start)
+        start
+        ;;
+    stop)
+        stop
+        ;;
+    restart)
+        stop
+        sleep 1
+        start
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart}"
+        exit 1
+        ;;
+esac
