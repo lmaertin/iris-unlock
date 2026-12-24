@@ -99,9 +99,14 @@ func findIris() *Clock {
 }
 
 func (ic *irisClock) init() {
-	// Enable display columns. The stock firmware writes these three; we keep them and add
-	// any the auxiliary areas need. The IS31FL3279 cdev driver takes {register, brightness}
-	// where column 0xf appears to be a per-row enable register.
+	// Clear the entire display first: the stock Lenovo firmware leaves segments lit (AM/PM
+	// indicators, weather icons, etc.) that this driver does not know about yet.
+	for col := byte(0); col <= 0xc; col++ {
+		for row := byte(0); row <= 6; row++ {
+			irisWrite(row<<4|col, 0x00)
+		}
+	}
+	// Enable display columns. The stock firmware writes these three.
 	irisWrite(0x4f, 0xaa)
 	irisWrite(0x5f, 0xaa)
 	irisWrite(0x8f, 0xaa)
