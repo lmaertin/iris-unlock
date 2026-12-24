@@ -107,7 +107,7 @@ The IS31FL3279 drives the full Lenovo display including auxiliary segments beyon
 | Alarm dot | 0xa row 6 | Lit when an ESPHome alarm is set |
 | Temperature | 7–8, unit 0xc | HA weather entity |
 | Humidity | 5–6 | HA weather entity |
-| Weekday indicator | 9 (rows 0–6 = Mon–Sun) | System clock |
+| Weekday indicator | 9 (rows 0–6 = Sun–Sat) | System clock |
 | Weather icon | 0xb (rows 0–6) | HA weather entity condition |
 
 Temperature and humidity require a Home Assistant weather entity (e.g. `weather.home`) configured in the ESPHome device settings. The weekday indicator and alarm dot work without any HA configuration.

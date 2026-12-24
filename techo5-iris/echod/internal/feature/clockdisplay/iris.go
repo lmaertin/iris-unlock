@@ -13,13 +13,9 @@ import (
 
 // irisWeather fills the Iris-only Face fields from the current weather and time.
 func irisWeather(f *segclock.Face, now time.Time) {
-	// Weekday: time.Monday=1 .. time.Sunday=7, display rows 0=Mon .. 6=Sun.
+	// Weekday: the Lenovo display starts the week on Sunday (row 0).
+	// Go's time.Weekday() gives Sunday=0 .. Saturday=6, which matches directly.
 	f.Weekday = int(now.Weekday())
-	if f.Weekday == 0 { // Sunday
-		f.Weekday = 6
-	} else {
-		f.Weekday-- // Monday=0 .. Saturday=5
-	}
 
 	w := home.Get().Weather()
 	if w.Temp == "" && w.Condition == "" {

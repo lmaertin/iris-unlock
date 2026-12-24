@@ -114,7 +114,7 @@ type Face struct {
 	Timer, Alarm bool
 
 	// Iris-only fields, ignored on the LP5036 readout. Temperature and Humidity are two-character
-	// strings of digits; Weekday is 0–6 (Monday–Sunday), -1 for none; WeatherIcon indexes into
+	// strings of digits; Weekday is 0–6 (Sunday–Saturday), -1 for none; WeatherIcon indexes into
 	// the IS31FL3279 weather column's rows, -1 for none; Celsius selects °C vs °F.
 	Temperature string
 	Humidity    string
