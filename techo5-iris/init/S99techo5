@@ -2,7 +2,7 @@
 # techo5 init script for the Lenovo Smart Clock Essential (Iris)
 # Stops Alexa services and starts echod.
 
-ECHOD=/usr/local/bin/echod
+ECHOD=/rom/usr/local/bin/echod
 PIDFILE=/var/run/echod.pid
 LOGFILE=/tmp/echod.log
 
@@ -52,14 +52,20 @@ start() {
     sync_ntp &
 
     echo "techo5: starting echod..."
-    start-stop-daemon -S -b -m -p $PIDFILE -x $ECHOD \
-        >> $LOGFILE 2>&1
+    start-stop-daemon -S -b -m -p $PIDFILE -a $ECHOD -- run
     echo "techo5: started (pid $(cat $PIDFILE 2>/dev/null))"
 }
 
 stop() {
     echo "techo5: stopping echod..."
-    start-stop-daemon -K -p $PIDFILE -x $ECHOD
+    if [ -f $PIDFILE ]; then
+        kill $(cat $PIDFILE) 2>/dev/null
+    fi
+    # Kill any remaining echod in case PID file was stale.
+    for pid in $(ps | grep "echod run" | grep -v grep | awk '{print $1}'); do
+        kill $pid 2>/dev/null
+    done
+    sleep 1
     rm -f $PIDFILE
 }
 
