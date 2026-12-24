@@ -24,8 +24,10 @@ These files go into techo5's `echod/internal/` tree. Build with `-tags dot,iris`
 | File | techo5 path | Purpose |
 |------|-------------|---------|
 | `hardware/mic/device_iris.go` | `hardware/mic/` | PDM capture at S32_LE, repacks to S24_3LE |
-| `hardware/segclock/iris.go` | `hardware/segclock/` | IS31FL3279 clock display backend |
+| `hardware/segclock/iris.go` | `hardware/segclock/` | IS31FL3279 clock + weather/temp/humidity display |
 | `hardware/segclock/iris_stub.go` | `hardware/segclock/` | Stub for non-iris builds |
+| `feature/clockdisplay/iris.go` | `feature/clockdisplay/` | Feeds HA weather data and weekday into the display |
+| `feature/clockdisplay/iris_stub.go` | `feature/clockdisplay/` | No-op for non-iris builds |
 | `hardware/led/iris.go` | `hardware/led/` | 5 RGB LEDs mapped from 12 techo5 segments |
 | `hardware/led/iris_stub.go` | `hardware/led/` | Stub for non-iris builds |
 | `hardware/speaker/paths_iris.go` | `hardware/speaker/` | Speaker config (device 0, TAS5805M) |
@@ -55,7 +57,9 @@ These files in techo5 must have `&& !iris` appended to their `//go:build` constr
 
 ### Other modifications
 
-- **`hardware/segclock/segclock.go`**: Added `altBackend` interface and dispatch in `Show()`, `ShowFace()`, `Off()`, `Find()`
+- **`hardware/segclock/segclock.go`**: Added `altBackend` interface and dispatch in `Show()`, `ShowFace()`, `Off()`, `Find()`; extended `Face` with Iris-only fields (Temperature, Humidity, Weekday, WeatherIcon, Celsius)
+- **`feature/clockdisplay/clockdisplay.go`**: Calls `irisWeather()` to fill Iris auxiliary display fields before each draw
+- **`cli/echod/clock.go`**: Initialize Iris Face fields with defaults
 - **`hardware/led/led.go`**: Added `iris bool` field to `Ring`, iris dispatch in `SetFrame()`, `findIrisRing()` call in `New()`
 - **`hardware/mic/cancel.go`**: Added `Refs == 0` guard in `referenceInto()`
 - **`layout/mac_idme.go`**: Added `Iris()` to MAC fallback condition (like Sparrow)
@@ -81,6 +85,7 @@ echod starts on port 6053 (ESPHome API) and 8928 (sendspin). Add it in Home Assi
 ## What works
 
 - Clock display (7-segment time via IS31FL3279)
+- Full auxiliary display: temperature, humidity, weekday indicator, weather icon
 - LED ring (5 LEDs, mapped from techo5's 12-segment model)
 - Speaker (TAS5805M, 440Hz test tone confirmed)
 - Microphones (2 active PDM mics, S32_LE→S24_3LE conversion)
@@ -88,7 +93,24 @@ echod starts on port 6053 (ESPHome API) and 8928 (sendspin). Add it in Home Assi
 - Volume buttons, action button
 - WiFi management (wpa_supplicant via ESPHome API)
 - ESPHome/Home Assistant integration
+- Wake word selection (microWakeWord models)
 - NTP time sync (after WiFi connects)
+
+### Display features
+
+The IS31FL3279 drives the full Lenovo display including auxiliary segments beyond the clock:
+
+| Area | Columns | Source |
+|------|---------|--------|
+| Time (HH:MM) | 1–4 | System clock |
+| Colon | 0xa rows 4,5 | Always on |
+| Alarm dot | 0xa row 6 | Lit when an ESPHome alarm is set |
+| Temperature | 7–8, unit 0xc | HA weather entity |
+| Humidity | 5–6 | HA weather entity |
+| Weekday indicator | 9 (rows 0–6 = Mon–Sun) | System clock |
+| Weather icon | 0xb (rows 0–6) | HA weather entity condition |
+
+Temperature and humidity require a Home Assistant weather entity (e.g. `weather.home`) configured in the ESPHome device settings. The weekday indicator and alarm dot work without any HA configuration.
 
 ## What's not implemented
 
