@@ -1,2 +1,15 @@
 __pycache__/
 *.pyc
+
+# Binary dumps (large, device-specific)
+dumps/
+nand_dump_0x0.bin
+nand_dumps/
+data_overlay.ubifs
+ubifs_overlay/
+
+# GPL source (2 GB, download separately)
+gpl-source/
+
+# Temp
+*.bin.bak
