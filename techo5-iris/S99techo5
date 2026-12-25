@@ -14,6 +14,13 @@ stop_alexa() {
     done
     killall -q SampleApp avs_moniter.sh ace_eventmgr initDB 2>/dev/null
     killall -q lightDaemon ledmngr lpsensor gsensor 2>/dev/null
+    # Tonly/Lenovo daemons that fight echod for buttons, display, amp and CPU:
+    killall -q tonly_button tonly_program tonly_base tonly_ota 2>/dev/null
+    killall -q ledscreen MRMApp intercom tl_miniplayer ffsd_test 2>/dev/null
+    killall -q ffsd-check.sh wifisvc 2>/dev/null
+    sleep 1
+    # Force-kill anything that ignored SIGTERM.
+    killall -9 -q MRMApp wifisvc 2>/dev/null
 }
 
 setup_wifi() {
@@ -44,6 +51,9 @@ sync_ntp() {
 start() {
     echo "techo5: stopping Alexa services..."
     stop_alexa
+
+    echo "techo5: disabling unused Ethernet..."
+    ifconfig eth0 down 2>/dev/null
 
     echo "techo5: setting up WiFi..."
     setup_wifi

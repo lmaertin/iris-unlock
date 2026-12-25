@@ -4,6 +4,12 @@ Port of [techo5-dot](https://github.com/HuskerMinion/techo5-dot) (echod) to the 
 
 This turns the Iris into a Home Assistant voice satellite via ESPHome API, the same way techo5 works on Echo Dots.
 
+## Quick Start
+
+1. **Unlock** the device with [iris-unlock](../) (`root_clock.py --unlock`)
+2. **Setup** techo5: `./setup.sh --name "My Clock"`
+3. **Add** in Home Assistant as an ESPHome device using the printed HA key
+
 ## Hardware
 
 - **SoC**: Amlogic A113X (AXG), 4x Cortex-A53, aarch64
@@ -12,8 +18,9 @@ This turns the Iris into a Home Assistant voice satellite via ESPHome API, the s
 - **Speaker**: AD82128 (ESMT) amplifier at I2C 0x2d (kernel driver: sn5805), PCM playback on hw:0,0
 - **Microphones**: PDM array on hw:0,1, S32_LE, 4 channels (2 active + 2 dead lanes)
 - **WiFi**: BCM43456 (AP6256), SDIO, dual-band, managed by wpa_supplicant
-- **Buttons**: Vol- (114), Vol+ (115), Mic Mute (473 via mc3416 accelerometer), Action/Alarm (116)
-- **Mute**: Software-only (no hardware GPIO mute line like Echo Dots)
+- **Buttons**: Vol- (GPIO 417), Vol+ (GPIO 418), Action (GPIO 504), Alarm/Dismiss (GPIO 411)
+- **Mute**: Hardware switch on the back — cuts microphones and lights mute display icon independently of software
+- **Light Sensor**: STK3311 at I2C 0x48 — ambient light + proximity via IIO
 
 ## Files
 
@@ -111,14 +118,18 @@ The tuning files in `speaker/` were extracted from the stock firmware's `tonlyeq
 ## What works
 
 - Clock display (7-segment time via IS31FL3279)
-- Full auxiliary display: temperature, humidity, weekday indicator, weather icon
+- Full auxiliary display: temperature, humidity, weekday indicator, weather icons
+- Weather icon mapping with `-night`/`-day` suffix stripping for HA conditions
+- Thunderstorm (0x1a) and rain (0x0a) icons as dedicated registers
 - LED ring (5 LEDs, mapped from techo5's 12-segment model)
 - Speaker (AD82128/SN5805 amp, stock init registers + tonlyeq EQ tuning)
 - Bass / Treble / Speaker EQ (via asp chain with extracted FIR tuning)
 - Microphones (2 active PDM mics, S32_LE→S24_3LE conversion)
-- Software mute (mc3416 mute button key 473)
-- Volume buttons, action button
-- WiFi management (wpa_supplicant via ESPHome API)
+- Hardware mute via back switch (mutes mic + lights mute display icon)
+- Mute LED on GPIO 500 (for HA-driven software mute)
+- Volume buttons, action button, alarm dismiss button
+- Adaptive display brightness via STK3311 light sensor
+- WiFi management (wpa_supplicant via ESPHome API / Improv BLE)
 - ESPHome/Home Assistant integration
 - Wake word selection (microWakeWord models)
 - NTP time sync (after WiFi connects)
@@ -127,21 +138,35 @@ The tuning files in `speaker/` were extracted from the stock firmware's `tonlyeq
 
 The IS31FL3279 drives the full Lenovo display including auxiliary segments beyond the clock:
 
-| Area | Columns | Source |
-|------|---------|--------|
-| Time (HH:MM) | 1–4 | System clock |
-| Colon | 0xa rows 4,5 | Always on |
-| Alarm dot | 0xa row 6 | Lit when an ESPHome alarm is set |
-| Temperature | 7–8, unit 0xc | HA weather entity |
-| Humidity | 5–6 | HA weather entity |
-| Weekday indicator | 9 (rows 0–6 = Sun–Sat) | System clock |
-| Weather icon | 0xb (rows 0–6) | HA weather entity condition |
+| Area | Registers | Source |
+|------|-----------|--------|
+| Time (HH:MM) | cols 1–4 | System clock |
+| Colon | 0x4a, 0x5a | Always on |
+| Alarm dot | 0x6a | Lit when an ESPHome alarm is set |
+| AM/PM | 0x3a / 0x2a | 12-hour mode |
+| Temperature | cols 7–8, unit at 0xc | HA weather entity |
+| Humidity | cols 5–6 | HA weather entity |
+| Weekday indicator | col 9 (rows 0–6 = Sun–Sat) | System clock |
+| Weather icons | col 0xb (rows 0–6) | HA weather entity condition |
+| Thunderstorm | 0x1a | HA weather condition |
+| Rain | 0x0a | HA weather condition |
+| Mute icon | hardware-driven | Back mute switch |
 
 Temperature and humidity require a Home Assistant weather entity (e.g. `weather.home`) configured in the ESPHome device settings. The weekday indicator and alarm dot work without any HA configuration.
 
+### Button mapping
+
+| Button | GPIO | Function |
+|--------|------|----------|
+| Vol- | 417 | Volume down (repeats on hold) |
+| Vol+ | 418 | Volume up (repeats on hold) |
+| Action | 504 | Invoke assistant (long hold: reset WiFi) |
+| Alarm | 411 | Dismiss/snooze ringing alarm (no-op otherwise) |
+| Mute switch (back) | n/a | Hardware mic mute + display icon (not readable in software) |
+
 ## What's not implemented
 
+- Rain LED (register 0x0a confirmed from stock firmware, lights during boot splash, but does not respond to software writes — may need kernel-level init)
 - AW20108 auxiliary display controller (I2C 0x3a, no driver bound)
-- Light sensor ALS (STK3311 at 0x48, photodiode reads 0 — likely blocked by hardware)
 
 See [echod_test_results.md](echod_test_results.md) for detailed hardware test results.
