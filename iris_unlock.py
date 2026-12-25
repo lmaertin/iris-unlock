@@ -19,7 +19,7 @@ Requirements:
 Usage:
   1. Unplug the clock from power
   2. Connect USB cable (soldered to test pads) to your PC
-  3. Run:  sudo python3 root_clock.py [--unlock]
+  3. Run:  sudo python3 iris_unlock.py [--unlock]
   4. Plug in power — the script catches the boot ROM window
   5. Wait for "DONE" then check: adb shell
 

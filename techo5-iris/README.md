@@ -6,8 +6,8 @@ This turns the Iris into a Home Assistant voice satellite via ESPHome API, the s
 
 ## Quick Start
 
-1. **Unlock** the device with [iris-unlock](../) (`root_clock.py --unlock`)
-2. **Setup** techo5: `./setup.sh --name "My Clock"`
+1. **Unlock** the device with [iris-unlock](../) (`iris_unlock.py --unlock`)
+2. **Install** techo5: `./install-iris.sh --name "My Clock" --wifi "MyNetwork" --wifi-pass "secret"`
 3. **Add** in Home Assistant as an ESPHome device using the printed HA key
 
 ## Hardware
@@ -24,30 +24,32 @@ This turns the Iris into a Home Assistant voice satellite via ESPHome API, the s
 
 ## Files
 
-These files go into techo5's `echod/internal/` tree. Build with `-tags dot,iris`.
+Source files live under `echod/internal/` mirroring the techo5 tree. Build with `-tags dot,iris`.
 
-### New files (drop in)
+### Directory layout
 
-| File | techo5 path | Purpose |
-|------|-------------|---------|
-| `hardware/mic/device_iris.go` | `hardware/mic/` | PDM capture at S32_LE, repacks to S24_3LE |
-| `hardware/segclock/iris.go` | `hardware/segclock/` | IS31FL3279 clock + weather/temp/humidity display |
-| `hardware/segclock/iris_stub.go` | `hardware/segclock/` | Stub for non-iris builds |
-| `feature/clockdisplay/iris.go` | `feature/clockdisplay/` | Feeds HA weather data and weekday into the display |
-| `feature/clockdisplay/iris_stub.go` | `feature/clockdisplay/` | No-op for non-iris builds |
-| `hardware/led/iris.go` | `hardware/led/` | 5 RGB LEDs mapped from 12 techo5 segments |
-| `hardware/led/iris_stub.go` | `hardware/led/` | Stub for non-iris builds |
-| `hardware/speaker/paths_iris.go` | `hardware/speaker/` | Speaker config (device 0, TAS5805M) |
-| `hardware/gpio/gpio_iris.go` | `hardware/gpio/` | Software-only mute stubs |
-| `hardware/privacy/platform_iris.go` | `hardware/privacy/` | Software mute platform |
-| `hardware/buttons/codes_iris.go` | `hardware/buttons/` | Button keycode mapping |
-| `layout/iris.go` | `layout/` | `Iris() bool` returns true |
-| `layout/iris_stub.go` | `layout/` | `Iris() bool` returns false |
-| `layout/board_iris.go` | `layout/` | Board detection ("iris") |
-| `init/S99techo5` | *(device: `/etc/init.d/`)* | Init script: stops Alexa, syncs NTP, starts echod |
-| `speaker/EQ_100.cfg` | *(device: `/rom/tuning/`)* | 1024-tap FIR EQ extracted from stock tonlyeq plugin |
-| `speaker/MBCL.cfg` | *(device: `/rom/tuning/`)* | Limiter config (passthrough with -1 dB speaker protection) |
-| `deploy.sh` | *(host)* | Deploy script: remounts /rom, pushes binary + tuning + init |
+```
+techo5-iris/
+  echod/internal/           # Go source (drop into techo5 echod/internal/)
+    cli/echod/clock.go
+    feature/clockdisplay/   # iris.go, iris_stub.go, clockdisplay.go
+    hardware/
+      ambient/              # stk3311.go (light sensor), ambient.go
+      buttons/codes_iris.go
+      gpio/gpio_iris.go
+      led/                  # iris.go, iris_stub.go
+      mic/device_iris.go
+      privacy/platform_iris.go
+      segclock/             # iris.go, iris_stub.go, segclock.go
+      speaker/paths_iris.go
+    layout/                 # iris.go, iris_stub.go, board_iris.go
+  speaker/                  # Tuning files deployed to /rom/tuning/
+    EQ_100.cfg              # 1024-tap FIR EQ from stock tonlyeq
+    MBCL.cfg                # Limiter (-1 dB speaker protection)
+  S99techo5                 # Init script for /rom/etc/init.d/
+  deploy.sh                 # Redeploy script (binary + tuning + init)
+  install-iris.sh           # Full initial setup after unlock
+```
 
 ### Existing files that need `!iris` added to their build tag
 
@@ -65,14 +67,14 @@ These files in techo5 must have `&& !iris` appended to their `//go:build` constr
 | `hardware/buttons/codes_dot.go` | `dot` | `dot && !iris` |
 | `layout/board_dot.go` | `dot && !cannoli` | `dot && !cannoli && !iris` |
 
-### Other modifications
+### Other modifications to existing techo5 files
 
-- **`hardware/segclock/segclock.go`**: Added `altBackend` interface and dispatch in `Show()`, `ShowFace()`, `Off()`, `Find()`; extended `Face` with Iris-only fields (Temperature, Humidity, Weekday, WeatherIcon, Celsius)
-- **`feature/clockdisplay/clockdisplay.go`**: Calls `irisWeather()` to fill Iris auxiliary display fields before each draw
-- **`cli/echod/clock.go`**: Initialize Iris Face fields with defaults
-- **`hardware/led/led.go`**: Added `iris bool` field to `Ring`, iris dispatch in `SetFrame()`, `findIrisRing()` call in `New()`
-- **`hardware/mic/cancel.go`**: Added `Refs == 0` guard in `referenceInto()`
-- **`layout/mac_idme.go`**: Added `Iris()` to MAC fallback condition (like Sparrow)
+- `hardware/segclock/segclock.go` — `altBackend` interface, `Face` extended with Temperature, Humidity, Weekday, WeatherIcon, WeatherIcon2, Rain, Celsius
+- `feature/clockdisplay/clockdisplay.go` — Calls `irisWeather()` for auxiliary display
+- `cli/echod/clock.go` — Initialize Iris Face fields with defaults
+- `hardware/led/led.go` — `iris bool` field on `Ring`, iris dispatch in `SetFrame()`
+- `hardware/mic/cancel.go` — `Refs == 0` guard in `referenceInto()`
+- `layout/mac_idme.go` — `Iris()` added to MAC fallback condition
 
 ## Building
 
@@ -85,28 +87,20 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -tags 'dot,iris' -o ../echo
 
 > **Note:** The Iris userspace is **armhf (32-bit ARM)** despite the aarch64 kernel. Use `GOARCH=arm GOARM=7`, not `arm64`.
 
-## Deploying
+## Installing
 
-Use the deploy script:
+For a fresh device (after running `iris_unlock.py --unlock`):
+
+```bash
+./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork" --wifi-pass "secret"
+```
+
+This stops Alexa, generates a Home Assistant key, deploys echod + tuning + init script, configures WiFi, and starts echod. The HA key is backed up to `backups/<serial>/home-assistant.key`.
+
+For redeployment (updating echod on an already-set-up device):
 
 ```bash
 ./deploy.sh echod-iris
-```
-
-This remounts `/rom` read-write, pushes the binary to `/rom/echod`, the tuning files to `/rom/tuning/`, the init script to `/rom/etc/init.d/S99techo5`, remounts read-only, and restarts echod.
-
-Manual steps if needed:
-
-```bash
-adb shell "mount -o remount,rw /rom"
-adb push echod-iris /rom/echod
-adb shell "mkdir -p /rom/tuning"
-adb push speaker/EQ_100.cfg /rom/tuning/EQ_100.cfg
-adb push speaker/MBCL.cfg /rom/tuning/MBCL.cfg
-adb push S99techo5 /rom/etc/init.d/S99techo5
-adb shell "chmod +x /rom/echod /rom/etc/init.d/S99techo5"
-adb shell "mount -o remount,ro /rom"
-adb shell "/etc/init.d/S99techo5 restart"
 ```
 
 echod starts on port 6053 (ESPHome API) and 8928 (sendspin). Add it in Home Assistant as an ESPHome device.

@@ -1,10 +1,12 @@
-# Root & Unlock the Lenovo Smart Clock Essential (Alexa)
+# iris-unlock: Root & Unlock the Lenovo Smart Clock Essential (Alexa)
 
 **Model:** CD-4N342Y (Alexa Built-in)  
 **SoC:** Amlogic A113X  
 **Result:** ADB root shell over USB + unlocked bootloader (fastboot flash)
 
 This guide gets you from a sealed clock to `adb shell` as root, and optionally unlocks the bootloader so you can flash custom boot/system images via fastboot. The method writes a valid data partition via the Amlogic USB burn mode — no system partition changes, fully reversible with a factory reset.
+
+> **Note:** This is for the **Alexa model (CD-4N342Y)** only. The Google Assistant model (CD-4N341Y, "Luna") uses different firmware and a different unlock method — they are not compatible.
 
 Tested on Linux. Requires soldering 4 wires (or a pogo-pin adapter).
 
@@ -86,12 +88,12 @@ Clock PCB          USB cable (cut end)
 
 **Root only:**
 ```bash
-sudo python3 root_clock.py
+sudo python3 iris_unlock.py
 ```
 
 **Root + unlock bootloader:**
 ```bash
-sudo python3 root_clock.py --unlock
+sudo python3 iris_unlock.py --unlock
 ```
 
 The script will:
@@ -155,7 +157,7 @@ sudo ip link set $(ip -br link | grep -o 'enp[^ ]*u[^ ]*') down
 
 ## 5a. Unlock the bootloader (optional)
 
-If you ran `root_clock.py --unlock`, the bootloader is now unlocked. You can verify this by entering fastboot mode and checking:
+If you ran `iris_unlock.py --unlock`, the bootloader is now unlocked. You can verify this by entering fastboot mode and checking:
 
 ```bash
 # Enter fastboot mode (requires burn mode — power-cycle with USB connected):
@@ -273,7 +275,7 @@ The clock runs Buildroot Linux with an OverlayFS setup:
 
 | Script | Purpose |
 |--------|---------|
-| `root_clock.py` | Root the clock (+ optional `--unlock` for bootloader) |
+| `iris_unlock.py` | Root the clock (+ optional `--unlock` for bootloader) |
 | `bootmode.py` | Switch between normal/fastboot boot via burn mode |
 | `display.sh` | Control the 7-segment display, icons, and RGB LEDs |
 | `demo_animation.sh` | 8-act demo animation (digits, icons, RGB effects) |
@@ -294,7 +296,7 @@ The clock runs Buildroot Linux with an OverlayFS setup:
 | Alexa SDK | AVS SDK SampleApp |
 | WiFi | BCM43456 (AP6256) |
 | Bluetooth | Broadcom (BlueZ) |
-| Audio | TAS5805 amplifier |
+| Audio | AD82128 (ESMT) amplifier at I2C 0x2d |
 | USB | Composite: RNDIS + ADB (`18d1:4e26`) |
 
-**Compatibility:** This guide is for the Alexa model **CD-4N342Y** with Amlogic A113X. It is **not** intended for the Google Assistant model **CD-4N341Y**.
+**Compatibility:** This guide is for the Alexa model **CD-4N342Y** with Amlogic A113X. The Google Assistant model **CD-4N341Y** ("Luna") is a sister device with different firmware — this unlock is **not compatible** with it.

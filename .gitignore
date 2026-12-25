@@ -3,13 +3,20 @@ __pycache__/
 
 # Binary dumps (large, device-specific)
 dumps/
-nand_dump_0x0.bin
-nand_dumps/
-data_overlay.ubifs
-ubifs_overlay/
+investigations/dumps/
+investigations/nand_dump_0x0.bin
+investigations/nand_dumps/
+investigations/data_overlay.ubifs
+investigations/ubifs_overlay/
 
 # GPL source (2 GB, download separately)
-gpl-source/
+investigations/gpl-source/
+
+# Photos
+investigations/photos/
 
 # Temp
 *.bin.bak
+
+# Backups (contain HA keys)
+backups/

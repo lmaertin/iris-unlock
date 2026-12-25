@@ -811,9 +811,13 @@ Gleiches 7-Segment-Layout wie Haupt-Ziffern.
 | 0x1b | 💨 Wind |
 | 0x2b | ❄ Schneewolke |
 | 0x3b | 🏠 Haus |
-| 0x4b | ☰ Menü (Hamburger) |
+| 0x4b | 🌫 Nebel (drei horizontale Linien) |
 | 0x5b | ☀ Sonne |
 | 0x6b | ☁ Bewölkt |
+
+**Laut offizieller Anleitung** hat das Display 8 Wettersymbole: Sun, Wind, Rain, Fog, Cloudy, Snow, Thunderstorm, Bad Weather.  
+**Rain-LED ist auf diesem Exemplar nicht bestückt/defekt** — LED leuchtet bei keinem Register auf keinem der beiden Chips (IS31FL3279 + AW20108, alle Register getestet, 2026-12-25). Gleiches gilt für das Mic-Mute-Symbol (durchgestrichener Kreis).  
+Echod nutzt ☁ Cloudy als Fallback für Regen-Bedingungen.
 
 ### Einheiten/Symbole (Col 0xc)
 
@@ -849,7 +853,76 @@ Rows 5–6 (0x5d/0x6d etc.) sind KEINE RGB-Register (sysfs zeigt NONE).
 
 ### AW20108 (zweiter LED-Treiber)
 
-**Chip:** AW20108 @ I2C 0x3a, via gleichen cdev erreichbar  
-**Chip-Select:** `0xF0 0x02` → AW20108, `0xF0 0x01` → zurück zu IS31FL3279  
-**WARNUNG:** AW20108-Register NICHT auf 0x00 setzen — das versetzt den Chip in Sleep!  
-Funktion: Steuert zusätzliche Anzeige-Elemente (Details noch nicht vollständig gemappt)
+**Chip:** AW20108 @ I2C 0x3a — **NICHT BESTÜCKT auf diesem Board!**  
+Kernel-Config `CONFIG_AMLOGIC_LEDSCREEN_AW20108=y` und DT-Node `AW20108@3A` existieren,
+aber der Chip antwortet NICHT auf dem I2C-Bus (i2cdetect zeigt kein Device, i2cset/i2cget
+liefern "No such device or address"). Der Kernel-Treiber-Probe scheitert (kein `driver`-Symlink
+in sysfs, kein `AW20108_reg` Attribut). Chip-Select `0xF0 0x02` via cdev ist wirkungslos.  
+Alle Display-LEDs hängen ausschließlich am IS31FL3279.
+
+### Mute-LED / Rain-LED
+
+**Rain-LED:** Nicht vorhanden. Alle 128 IS31FL3279 PWM-Register (0x00–0x7F) auf 0xFF getestet —
+Rain-Symbol leuchtet bei keinem Register. AW20108 nicht bestückt. LED ist physisch nicht
+verbunden auf diesem Board. Echod nutzt ☁ Cloudy als Fallback für Regen.
+
+**Mute-Button:** NICHT auf GPIO 500! GPIO 500 (`MIC_MUTE_gpio` in debugfs) reagiert nicht
+auf Tastendruck. Stattdessen: **`/dev/input/event0` (mc3416_input)**, Key-Code **0xF9 (249)**.
+Die Taste ist über den MC3416-Beschleunigungssensor-Treiber geroutet (I2C bus 1, Addr 0x4C).
+`tonly_button` liest GPIO 500 — das ist für dieses Board falsch/veraltet.
+
+**Mute-LED:** Display-Connector (J1662AB-16) Pin 9 = MUTE. Welcher SoC-Pin diesen treibt: unbekannt.
+Nicht auf IS31FL3279 (alle PWM-Register 0xFF getestet, kein Mute-Symbol).
+
+Ausgeschlossene GPIOs für Mute-LED:
+- GPIO 453 (GPIOA_16, `PD_gpio`) — kein Effekt
+- Alle AO-Domain GPIOs (497-511) — kein Effekt
+- GPIOA_10 bis GPIOA_13 (GPIO 447-450, unclaimed) — kein Effekt
+- `sys_led` (PWM auf GPIOZ_4) — kein sichtbarer Effekt auf Display
+
+**Kernel-Treiber:** Einziger bekannter ioctl: `_IOR(0x88, 2, uint32_t)` = 0x80048802 — liest
+Chip-Identität ("LED_IS31FL3279"). IS31FL3279_file_ioctl ist 0x130 Bytes groß.
+sysfs-Attribute unter `/sys/devices/virtual/LED_Display_cdev/LED_Display_cdev/`:
+- `IS31FL3279_5LED` — 5 RGB-LED Steuerung (die 5 weißen LEDs oberhalb des Displays, 15 Reg = 5×RGB)
+- `LED_type_infer` — gibt "LED_IS31FL3279" zurück
+- IS31FL3279 Chip-ID (Reg 0xFC) = 0x68
+
+### Vollständige GPIO-Belegung (aus debugfs)
+
+**periphs-banks (GPIO 411–496, pinctrl@ff634480):**
+
+| GPIO | Pin-Name | Richtung | Label | Funktion |
+|------|----------|----------|-------|----------|
+| 411 | GPIOZ_0 | in | KEY_ALARM_gpio | Wecker-Taste |
+| 414 | GPIOZ_3 | in | AD_DET_IN_gpio | Audio-Erkennung |
+| 415 | GPIOZ_4 | — | pwmleds | PWM_B → sys_led |
+| 416 | GPIOZ_5 | out=1 | USB_PWR_gpio | USB Stromversorgung |
+| 417 | GPIOZ_6 | in | VOL_sub_gpio | Vol- Taste |
+| 418 | GPIOZ_7 | in | VOL_add_gpio | Vol+ Taste |
+| 421 | GPIOZ_10 | in | interrupt_pin | Sensor-Interrupt |
+| 446 | GPIOA_9 | out=1 | SD_gpio | IS31FL3279 SDB Enable |
+| 453 | GPIOA_16 | out=1 | PD_gpio | Verstärker Power-Down? |
+| 454 | GPIOA_17 | out=0 | USB_HOST_EN_gpio | USB Host Enable |
+| 455 | GPIOA_18 | in | FAULT_gpio | Verstärker Fault |
+| 464/465 | GPIOX_17/18 | — | sdio_wifi | WiFi SDIO |
+| 479 | GPIOX_32 | out=1 | bt_rfkill | Bluetooth rfkill |
+
+**aobus-banks (GPIO 497–511, pinctrl@ff800014):**
+
+| GPIO | Pin-Name | Richtung | Label | Funktion |
+|------|----------|----------|-------|----------|
+| 500 | GPIOAO_3 | in | MIC_MUTE_gpio | Mute-Taste |
+| 502 | GPIOAO_5 | out=0 | ffe09080.usb3phy | USB3 PHY |
+| 503 | GPIOAO_6 | in | dc_12v_in_gpio | 12V DC Erkennung |
+| 504 | GPIOAO_7 | in | KEY_PLAY_gpio | Action-Taste |
+| 505 | GPIOAO_8 | in | interrupt_pin | Sensor-Interrupt #2 |
+| 510 | GPIOAO_13 | out=0 | usb_switch_en_gpio | USB Switch |
+
+**Pinmux-belegte Pins (nicht als GPIO nutzbar):**
+- GPIOZ_8/9: I2C1 (STK3311, MC3416)
+- GPIOAO_10/11: I2C_AO (IS31FL3279, SN5805, AD82128)
+- GPIOAO_0/1: UART_AO (Konsole)
+- GPIOA_0/2/3/4/5: TDM-C Audio (I2S)
+- GPIOA_14/15: PDM Mikrofon
+- GPIOA_19/20: SPDIF In/Out
+- BOOT_0–12: NAND Flash

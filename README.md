@@ -1,65 +1,65 @@
-# luna-unlock
+# iris-unlock
 
-Bootloader `factory_mode` unlock/relock tool for the Lenovo Smart Clock
-Essential (CD-4N341Y, Amlogic A113X). Pure [pyamlboot](https://github.com/superna9999/pyamlboot)
-over the SoC's USB burn mode - no vendor tools, no additional hardware
-beyond a USB-A to USB-A cable.
+Root & unlock tool for the **Lenovo Smart Clock Essential with Alexa**
+(CD-4N342Y, Amlogic A113X). Writes a valid data partition via the SoC's USB
+burn mode to enable ADB root access, and optionally unlocks the bootloader
+for fastboot flashing. Pure [pyamlboot](https://github.com/superna9999/pyamlboot) —
+no vendor tools, no additional hardware beyond soldering 4 test pads.
+
+> **Not for the Google model.** The Google Assistant version (CD-4N341Y, "Luna")
+> uses different firmware and a different unlock method. This tool targets the
+> Alexa model only.
 
 ## What it does
 
-Parks the SoC's burn-mode USB server (the brief window at power-on), then
-sets the U-Boot environment variable `factory_mode` (0 = unlock, 1 = lock)
-and saves it. The boot chain uses it to decide whether adb and debug
-properties stay enabled:
+1. Catches the Amlogic USB burn-mode window at power-on
+2. Parks the burn-mode server and writes a data partition overlay that enables
+   ADB root (`ro.debuggable=1`, `adbd` running as root)
+3. Optionally unlocks the bootloader (`factory_mode=0`, `lock=00000000`)
 
-| mode     | adb (USB & network) | boot cmdline                       |
-|----------|---------------------|------------------------------------|
-| unlocked | available           | `androidboot.debuggable=1 secure=0` |
-| locked   | disabled            | `androidboot.debuggable=0 secure=1` |
-
-Every step is verified: the command channel is warmed up first, each
-`setenv`/`saveenv` must be ACKed, and the value is read back from memory
-before the device is allowed to reboot. If any gate fails, the script holds
-the burn window and exits non-zero instead of rebooting into an unverified
-state.
+After unlock, partitions can be flashed via `fastboot flash`.
 
 ## Requirements
 
-- A USB-A to USB-A cable (male on both ends): the clock's socket is USB-A
-- Python 3
-- `pip install pyusb git+https://github.com/superna9999/pyamlboot.git`
-  (the pyamlboot release on PyPI is an old 1.0.0 that lacks the needed
-  API — the script checks for this)
-- USB access to the device in burn mode (id `1b8e:c003`); on Linux this
-  needs a udev rule or root
+- Soldered USB connection to the 4 test pads on the power board (see [HOWTO](HOWTO.md))
+- Python 3.6+
+- `pip install pyamlboot` (from git for the latest API)
+- `mtd-utils` (for `mkfs.ubifs`)
+- Linux host with USB access to the device in burn mode (`1b8e:c003`)
 
 ## Usage
 
 ```
-python3 luna-unlock.py --status            # read current mode, no writes
-python3 luna-unlock.py --unlock            # factory_mode 0
-python3 luna-unlock.py --lock              # factory_mode 1 (asks for confirmation)
-python3 luna-unlock.py --lock --yes        # ... without the prompt
+sudo python3 iris_unlock.py                # root only
+sudo python3 iris_unlock.py --unlock       # root + unlock bootloader
 ```
 
-Start the script, then power-cycle the clock (unplug power, plug back in).
-It catches the burn window by itself and reports each phase.
+Start the script, then plug in power. It catches the burn window by itself.
+See [HOWTO.md](HOWTO.md) for the full step-by-step guide.
+
+## Installing techo5
+
+After unlocking, install [techo5](https://github.com/HuskerMinion/techo5-dot)
+to turn the clock into a Home Assistant voice satellite:
+
+```
+./techo5-iris/install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork" --wifi-pass "secret"
+```
+
+See [techo5-iris/README.md](techo5-iris/README.md) for details.
 
 ## Notes
 
-- Locking disables adb entirely. Make sure you have another way in (e.g.
-  ssh) before you rely on a locked device.
-- Unlock state survives vendor resets - to relock, run this tool with
-  `--lock`.
-- Unlocking/relocking never flashes anything; the only persistent change
-  is the U-Boot environment variable.
+- The unlock survives factory resets — it is a persistent partition write
+- This never touches the system partition; a full re-flash restores stock
+- The hardware mute switch on the back independently controls mic and display
+  mute icon — it is not visible in software
 
 ## Credits
 
 - [pyamlboot](https://github.com/superna9999/pyamlboot) by Neil Armstrong
   (superna9999) and contributors (Apache-2.0): the Amlogic USB burn-mode
-  protocol library this tool is built on, and the protocol reverse
-  engineering behind it. It is a dependency you install, not bundled here.
+  protocol library this tool is built on. It is a dependency, not bundled here.
 
 ## License
 

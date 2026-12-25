@@ -1,7 +1,7 @@
 #!/bin/bash
-# Iris techo5 initial setup
+# Install techo5 on a Lenovo Smart Clock Essential (Iris)
 #
-# Prerequisite: root_clock.py --unlock from this repo has been run,
+# Prerequisite: iris_unlock.py --unlock from this repo has been run,
 # and the device is reachable via ADB (adb devices shows it).
 #
 # This script:
