@@ -34,6 +34,7 @@ func init() {
 	hissingAmp = func() bool { return false }
 	toneCeilingStep = func() int { return 0 }
 	topLimitStep = func() int { return 0 }
+	tuningDirs = []string{"/rom/tuning", "/tmp/tuning", "/data/tuning", asp.StoreVendorDir, asp.VendorDir}
 }
 
 const jackState = ""
@@ -82,8 +83,14 @@ var idleGate *ampGate
 
 const mayHaveTAS5805M = true
 const OutputBoost = 1.0
-const DriverTuning = false
-var tuningSet *asp.Set
+const DriverTuning = true
+
+var tuningSet = &asp.Set{
+	Name: "iris",
+	EQ:   []asp.Bucket{{1.0, "EQ_100.cfg"}},
+	MBCL: "MBCL.cfg",
+	Taps: 1024,
+}
 var firstCurves = map[string][VolumeSteps + 1]float64{}
 var builtinMusicRows = map[string][VolumeSteps + 1]int{}
 const HasJack = false

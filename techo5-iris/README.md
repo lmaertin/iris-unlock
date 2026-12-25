@@ -9,7 +9,7 @@ This turns the Iris into a Home Assistant voice satellite via ESPHome API, the s
 - **SoC**: Amlogic A113X (AXG), 4x Cortex-A53, aarch64
 - **OS**: Buildroot (not Android/Fire OS)
 - **Display**: IS31FL3279 at I2C 0x34 — drives both the 7-segment clock and 5 RGB LEDs
-- **Speaker**: TAS5805M amplifier at I2C 0x31, PCM playback on hw:0,0
+- **Speaker**: AD82128 (ESMT) amplifier at I2C 0x2d (kernel driver: sn5805), PCM playback on hw:0,0
 - **Microphones**: PDM array on hw:0,1, S32_LE, 4 channels (2 active + 2 dead lanes)
 - **WiFi**: BCM43456 (AP6256), SDIO, dual-band, managed by wpa_supplicant
 - **Buttons**: Vol- (114), Vol+ (115), Mic Mute (473 via mc3416 accelerometer), Action/Alarm (116)
@@ -38,6 +38,9 @@ These files go into techo5's `echod/internal/` tree. Build with `-tags dot,iris`
 | `layout/iris_stub.go` | `layout/` | `Iris() bool` returns false |
 | `layout/board_iris.go` | `layout/` | Board detection ("iris") |
 | `init/S99techo5` | *(device: `/etc/init.d/`)* | Init script: stops Alexa, syncs NTP, starts echod |
+| `speaker/EQ_100.cfg` | *(device: `/rom/tuning/`)* | 1024-tap FIR EQ extracted from stock tonlyeq plugin |
+| `speaker/MBCL.cfg` | *(device: `/rom/tuning/`)* | Limiter config (passthrough with -1 dB speaker protection) |
+| `deploy.sh` | *(host)* | Deploy script: remounts /rom, pushes binary + tuning + init |
 
 ### Existing files that need `!iris` added to their build tag
 
@@ -66,28 +69,52 @@ These files in techo5 must have `&& !iris` appended to their `//go:build` constr
 
 ## Building
 
+From the techo5 `echod/` module directory:
+
 ```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags "dot,iris" -o echod-iris ./cmd/echod
+cd echod
+CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -tags 'dot,iris' -o ../echod-iris ./cmd/echod
 ```
+
+> **Note:** The Iris userspace is **armhf (32-bit ARM)** despite the aarch64 kernel. Use `GOARCH=arm GOARM=7`, not `arm64`.
 
 ## Deploying
 
+Use the deploy script:
+
+```bash
+./deploy.sh echod-iris
+```
+
+This remounts `/rom` read-write, pushes the binary to `/rom/echod`, the tuning files to `/rom/tuning/`, the init script to `/rom/etc/init.d/S99techo5`, remounts read-only, and restarts echod.
+
+Manual steps if needed:
+
 ```bash
 adb shell "mount -o remount,rw /rom"
-adb push echod-iris /rom/usr/local/bin/echod
-adb push init/S99techo5 /rom/etc/init.d/S99techo5
-adb shell "chmod +x /rom/usr/local/bin/echod /rom/etc/init.d/S99techo5"
-adb shell "/etc/init.d/S99techo5 start"
+adb push echod-iris /rom/echod
+adb shell "mkdir -p /rom/tuning"
+adb push speaker/EQ_100.cfg /rom/tuning/EQ_100.cfg
+adb push speaker/MBCL.cfg /rom/tuning/MBCL.cfg
+adb push S99techo5 /rom/etc/init.d/S99techo5
+adb shell "chmod +x /rom/echod /rom/etc/init.d/S99techo5"
+adb shell "mount -o remount,ro /rom"
+adb shell "/etc/init.d/S99techo5 restart"
 ```
 
 echod starts on port 6053 (ESPHome API) and 8928 (sendspin). Add it in Home Assistant as an ESPHome device.
+
+### Speaker tuning
+
+The tuning files in `speaker/` were extracted from the stock firmware's `tonlyeq` ALSA plugin (`libasound_module_pcm_tonlyeq.so`). The plugin contains a 10-band parametric EQ that corrects for the Iris speaker enclosure. The PEQ parameters were converted to a 1024-tap FIR filter (`EQ_100.cfg`) and paired with a passthrough limiter (`MBCL.cfg`). This enables techo5's Bass/Treble/Speaker EQ entities in Home Assistant.
 
 ## What works
 
 - Clock display (7-segment time via IS31FL3279)
 - Full auxiliary display: temperature, humidity, weekday indicator, weather icon
 - LED ring (5 LEDs, mapped from techo5's 12-segment model)
-- Speaker (TAS5805M, 440Hz test tone confirmed)
+- Speaker (AD82128/SN5805 amp, stock init registers + tonlyeq EQ tuning)
+- Bass / Treble / Speaker EQ (via asp chain with extracted FIR tuning)
 - Microphones (2 active PDM mics, S32_LE→S24_3LE conversion)
 - Software mute (mc3416 mute button key 473)
 - Volume buttons, action button
