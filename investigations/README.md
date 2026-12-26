@@ -9,18 +9,17 @@ developing iris-unlock and the techo5 Iris port.
 |------|-------------|
 | `erkenntnisse.md` | Master notes document (German) — hardware findings, register maps, boot flow |
 | `echod_test_results.md` | Detailed echod hardware test results (I2C, GPIO, ALSA, display) |
-| `tools/` | Python scripts used during reverse engineering (NAND dumps, SoC probing, env brute-force) |
+| `tools/` | Python scripts for reverse engineering (NAND dumps, env brute-force, rootfs extraction) |
 | `dumps/` | Binary dumps from the device (boot, NAND, rootfs) — gitignored, large |
 | `gpl-source/` | Lenovo's GPL source release — gitignored, ~2 GB |
 | `photos/` | Board photos (audio board, test pads) — gitignored |
 | `ubifs_overlay/` | UBIFS overlay filesystem used for the data partition write — gitignored |
 | `data_overlay.ubifs` | Built overlay image — gitignored |
 | `nand_dumps/` | Raw NAND partition dumps — gitignored |
-| `bootmode.py` | Early boot-mode experiments |
-| `demo_animation.sh` | Display animation demo |
-| `display.sh` | Display register test script |
-| `calibrate_buttons.sh` | Button GPIO calibration script |
-| `test_sensor_display.sh` | Light/proximity sensor display test |
+| `bootmode.py` | Switch boot mode (normal/fastboot/burn) via USB |
+| `demo_animation.sh` | IS31FL3279 display + RGB LED animation demo |
+| `display.sh` | Interactive display register test (set/read individual segments) |
+| `test_sensor_display.sh` | STK3311 light/proximity sensor live display on 7-segment |
 
 ## Note on `tools/luna-unlock.py`
 
