@@ -167,6 +167,19 @@ adb shell "mkdir -p /rom/tuning"
 adb push "$SCRIPT_DIR/speaker/EQ_100.cfg" /rom/tuning/EQ_100.cfg
 adb push "$SCRIPT_DIR/speaker/MBCL.cfg" /rom/tuning/MBCL.cfg
 
+echo "    Pushing AirPlay binaries and libraries..."
+adb shell "mkdir -p /rom/usr/sbin /rom/usr/bin /rom/usr/local/bin /rom/usr/lib/airplay"
+adb push "$SCRIPT_DIR/airplay/bin/avahi-daemon" /rom/usr/sbin/avahi-daemon
+adb push "$SCRIPT_DIR/airplay/bin/shairport-sync" /rom/usr/bin/shairport-sync
+adb push "$SCRIPT_DIR/airplay/bin/techo5-shairport-sync" /rom/usr/local/bin/techo5-shairport-sync
+adb push "$SCRIPT_DIR/airplay/bin/techo5-nqptp" /rom/usr/local/bin/techo5-nqptp
+adb shell "chmod 755 /rom/usr/sbin/avahi-daemon /rom/usr/bin/shairport-sync /rom/usr/local/bin/techo5-shairport-sync /rom/usr/local/bin/techo5-nqptp"
+for lib in libavahi-common.so.3 libavahi-client.so.3 libavahi-core.so.7 libdaemon.so.0 libcap.so.2 libconfig.so.9; do
+    adb push "$SCRIPT_DIR/airplay/lib/$lib" "/rom/usr/lib/airplay/$lib"
+done
+adb shell "mkdir -p /rom/etc"
+adb push "$SCRIPT_DIR/airplay/avahi-dbus.conf" /rom/etc/avahi-dbus.conf
+
 echo "    Pushing init script..."
 adb push "$SCRIPT_DIR/S99techo5" /rom/etc/init.d/S99techo5
 adb shell "chmod 755 /rom/etc/init.d/S99techo5"

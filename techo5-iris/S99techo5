@@ -38,6 +38,40 @@ setup_bluetooth() {
     fi
 }
 
+setup_airplay() {
+    # avahi user and group (needed by avahi-daemon to drop root privileges)
+    if ! grep -q "^avahi:" /etc/passwd 2>/dev/null; then
+        echo "avahi:x:498:498:Avahi mDNS daemon:/var/run/avahi-daemon:/bin/false" >> /etc/passwd
+        echo "avahi:x:498:" >> /etc/group
+    fi
+    # Symlinks so echod finds the binaries at the standard paths
+    [ -f /rom/usr/sbin/avahi-daemon ] && ln -sf /rom/usr/sbin/avahi-daemon /usr/sbin/avahi-daemon
+    [ -f /rom/usr/bin/shairport-sync ] && ln -sf /rom/usr/bin/shairport-sync /usr/bin/shairport-sync
+    # AirPlay 2 binaries
+    mkdir -p /usr/local/bin
+    [ -f /rom/usr/local/bin/techo5-shairport-sync ] && ln -sf /rom/usr/local/bin/techo5-shairport-sync /usr/local/bin/techo5-shairport-sync
+    [ -f /rom/usr/local/bin/techo5-nqptp ] && ln -sf /rom/usr/local/bin/techo5-nqptp /usr/local/bin/techo5-nqptp
+    for lib in libavahi-common.so.3 libavahi-client.so.3 libavahi-core.so.7 libdaemon.so.0 libcap.so.2 libconfig.so.9; do
+        [ -f "/rom/usr/lib/airplay/$lib" ] && ln -sf "/rom/usr/lib/airplay/$lib" "/usr/lib/$lib"
+    done
+    # D-Bus policy for avahi
+    if [ ! -f /etc/dbus-1/system.d/avahi-dbus.conf ] && [ -f /rom/etc/avahi-dbus.conf ]; then
+        cp /rom/etc/avahi-dbus.conf /etc/dbus-1/system.d/avahi-dbus.conf
+        kill -HUP $(pidof dbus-daemon) 2>/dev/null
+    fi
+    mkdir -p /etc/avahi/services /run/avahi-daemon
+    chown avahi:avahi /run/avahi-daemon 2>/dev/null
+    # streaming user (shairport-sync drops privileges to this)
+    if ! grep -q "^streaming:" /etc/passwd 2>/dev/null; then
+        echo "streaming:x:497:497:Streaming daemon:/tmp:/bin/false" >> /etc/passwd
+        echo "streaming:x:497:" >> /etc/group
+    fi
+    # inet group (Android kernels gate network access on it)
+    if ! grep -q "^inet:" /etc/group 2>/dev/null; then
+        echo "inet:x:3003:streaming" >> /etc/group
+    fi
+}
+
 sync_ntp() {
     NTPSERVERS=""
     [ -r /etc/default/ntpd ] && . /etc/default/ntpd
@@ -63,6 +97,9 @@ start() {
 
     echo "techo5: starting Bluetooth audio..."
     setup_bluetooth
+
+    echo "techo5: setting up AirPlay..."
+    setup_airplay
 
     echo "techo5: starting echod..."
     start-stop-daemon -S -b -m -p $PIDFILE -a $ECHOD -- run
