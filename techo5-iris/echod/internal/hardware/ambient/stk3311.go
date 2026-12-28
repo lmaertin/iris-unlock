@@ -1,4 +1,4 @@
-//go:build !dot
+//go:build !dot || iris
 
 package ambient
 
@@ -38,6 +38,12 @@ const (
 	stkALSGain16 = 0x20
 	// gain x64
 	stkALSGain64 = 0x30
+	// The Iris's STK3311 delivers ALS data only with this register value (gain x6.4, IT bits
+	// 1001), which is what the stock firmware writes. Standard gain/IT combinations read zero,
+	// likely because the photodiode path behind the plastic housing needs the highest
+	// amplification and a non-standard integration mode the chip supports but the datasheet
+	// does not list publicly.
+	stkALSIris = 0x39
 )
 
 type stk3311 struct {
@@ -67,8 +73,9 @@ func openSTK3311() (*stk3311, error) {
 		return fail("resetting", err)
 	}
 	time.Sleep(10 * time.Millisecond)
-	// Set ALS gain x4 for indoor lighting.
-	if err := bus.WriteReg(stkALSCtrl, stkALSGain4); err != nil {
+	// The Iris needs a specific register value (0x39) to get ALS readings; standard gain/IT
+	// combinations read zero through its housing. The gain factor for lux conversion is 6.4.
+	if err := bus.WriteReg(stkALSCtrl, stkALSIris); err != nil {
 		return fail("setting the gain", err)
 	}
 	// Enable ALS only.
@@ -76,30 +83,39 @@ func openSTK3311() (*stk3311, error) {
 		return fail("enabling ALS", err)
 	}
 	time.Sleep(200 * time.Millisecond)
-	return &stk3311{bus: bus, gain: 4}, nil
+	return &stk3311{bus: bus, gain: 6.4}, nil
 }
 
 func (s *stk3311) sample() (float64, bool, error) {
-	lo, err := s.bus.ReadReg(stkData0)
-	if err != nil {
-		return 0, false, err
+	// Average 4 readings to reduce the ±3–5 count jitter the Iris's sensor shows in steady
+	// light; without this the adaptive brightness flickers between adjacent levels.
+	var sum int
+	for range 4 {
+		lo, err := s.bus.ReadReg(stkData0)
+		if err != nil {
+			return 0, false, err
+		}
+		hi, err := s.bus.ReadReg(stkData1)
+		if err != nil {
+			return 0, false, err
+		}
+		sum += int(hi)<<8 | int(lo)
 	}
-	hi, err := s.bus.ReadReg(stkData1)
-	if err != nil {
-		return 0, false, err
-	}
-	raw := int(hi)<<8 | int(lo)
+	raw := sum / 4
 	lux := stkLux(raw, s.gain)
 	return lux, true, nil
 }
 
-// stkLux converts the raw ALS count to lux. The STK3311 datasheet formula for gain x1, 100ms IT:
-// Lux = count * 0.147. For other gains, divide by the gain factor.
+// stkLux converts the raw ALS count to approximate lux. The datasheet formula (gain x1, 100ms IT)
+// is Lux = count * 0.147 / gain, but the Iris uses a non-standard register value (0x39) whose
+// integration time is undocumented. Empirically, raw ~30 corresponds to normal indoor light
+// (~100 lux) and raw ~2 to near-darkness. The factor 3.2 maps the Iris's raw values to
+// approximate lux that the adaptive brightness curve handles well.
 func stkLux(raw int, gain float64) float64 {
 	if raw == 0 {
 		return 0
 	}
-	return float64(raw) * 0.147 / gain
+	return float64(raw) * 3.2 / gain
 }
 
 func (s *stk3311) close() error {

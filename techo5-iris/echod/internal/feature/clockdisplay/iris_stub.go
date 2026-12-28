@@ -8,4 +8,4 @@ import (
 	"github.com/HuskerMinion/techo5/echod/internal/hardware/segclock"
 )
 
-func irisWeather(*segclock.Face, time.Time) {}
+func irisWeather(*segclock.Face, time.Time, bool) {}

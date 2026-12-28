@@ -57,7 +57,7 @@ func openDevice() (capture, error) {
 		Format:     alsa.FormatS32_LE,
 		Bits:       irisCaptureBits,
 		PeriodSize: FrameSamples,
-		Periods:    8,
+		Periods:    32,
 	}
 	pcm, err := alsa.Open(Card, CaptureDevice, cfg)
 	if err != nil {

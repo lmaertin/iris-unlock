@@ -55,7 +55,7 @@ func newClockCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return r.Show(segclock.Face{Text: text, Colon: colon, Timer: timerDot, Alarm: alarmDot, Weekday: -1, WeatherIcon: -1}.Frame(lvl))
+			return r.Show(segclock.Face{Text: text, Colon: colon, Timer: timerDot, Alarm: alarmDot, Weekday: -1, WeatherIcon: -1, PM: -1}.Frame(lvl))
 		},
 	}
 	show.Flags().BoolVar(&timerDot, "timer", false, "light the timer dot (the upper one at the right)")

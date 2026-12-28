@@ -4,6 +4,7 @@ package segclock
 
 import (
 	"os"
+	"strings"
 	"sync"
 )
 
@@ -42,41 +43,67 @@ const (
 	irisColUnit   byte = 0xc // temperature unit segments
 )
 
-// Weather icon row indices in column 0xb, mapped from HA conditions.
+// Weather icon row indices in column 0xb.
 const (
-	wxSunny        = 0
-	wxPartlyCloudy = 1
-	wxCloudy       = 2
-	wxRainy        = 3
-	wxSnowy        = 4
-	wxStormy       = 5
-	wxFoggy        = 6
+	wxSunny  = 5 // row 5 → 0x5b ☀
+	wxCloudy = 6 // row 6 → 0x6b ☁
+	wxSnowy  = 2 // row 2 → 0x2b ❄
+	wxWindy  = 1 // row 1 → 0x1b 💨
+	wxFog    = 4 // row 4 → 0x4b 🌫
+	wxWarn   = 0 // row 0 → 0x0b ⚠
 )
 
-var conditionToIcon = map[string]int{
-	"sunny":           wxSunny,
-	"clear-night":     wxSunny,
-	"partlycloudy":    wxPartlyCloudy,
-	"cloudy":          wxCloudy,
-	"rainy":           wxRainy,
-	"pouring":         wxRainy,
-	"snowy":           wxSnowy,
-	"snowy-rainy":     wxSnowy,
-	"lightning":       wxStormy,
-	"lightning-rainy": wxStormy,
-	"hail":            wxStormy,
-	"windy":           wxCloudy,
-	"windy-variant":   wxCloudy,
-	"fog":             wxFoggy,
-	"exceptional":     wxStormy,
+type wxPair struct{ icon1, icon2 int }
+
+var conditionToIcon = map[string]wxPair{
+	"sunny":           {wxSunny, -1},
+	"clear-night":     {wxSunny, -1},
+	"partlycloudy":    {wxSunny, wxCloudy},
+	"cloudy":          {wxCloudy, -1},
+	"rainy":           {-1, -1},         // rain uses dedicated 0x0a register
+	"pouring":         {-1, wxWarn},     // rain + warn
+	"snowy":           {wxSnowy, -1},
+	"snowy-rainy":     {wxSnowy, wxCloudy},
+	"windy":           {wxWindy, -1},
+	"windy-variant":   {wxWindy, wxCloudy},
+	"fog":             {wxFog, -1},
+	"hail":            {wxSnowy, wxWarn},
+	"lightning":       {wxCloudy, -1},
+	"lightning-rainy": {-1, -1},         // rain + thunder
+	"exceptional":     {wxWarn, -1},
 }
 
-// WeatherIconFor returns the IS31FL3279 weather row for a HA condition, or -1.
-func WeatherIconFor(condition string) int {
-	if row, ok := conditionToIcon[condition]; ok {
-		return row
+// Thunder (0x1a) and Rain (0x0a) are in column 0xa, outside the weather column.
+var conditionThunder = map[string]bool{
+	"lightning": true, "lightning-rainy": true,
+}
+
+var conditionRain = map[string]bool{
+	"rainy": true, "pouring": true, "lightning-rainy": true,
+}
+
+func stripDayNight(c string) string {
+	c, _ = strings.CutSuffix(c, "-night")
+	c, _ = strings.CutSuffix(c, "-day")
+	return c
+}
+
+// WeatherIconsFor returns the IS31FL3279 weather rows for a HA condition.
+func WeatherIconsFor(condition string) (int, int) {
+	if p, ok := conditionToIcon[stripDayNight(condition)]; ok {
+		return p.icon1, p.icon2
 	}
-	return -1
+	return -1, -1
+}
+
+// IsThunder reports whether the condition should light the thunderstorm icon (0x1a).
+func IsThunder(condition string) bool {
+	return conditionThunder[stripDayNight(condition)]
+}
+
+// IsRain reports whether the condition should light the rain icon (0x0a).
+func IsRain(condition string) bool {
+	return conditionRain[stripDayNight(condition)]
 }
 
 // irisClock drives the Iris display through /dev/LED_Display_cdev.
@@ -85,6 +112,9 @@ type irisClock struct {
 	last *Face
 	// level is the current brightness, 0x00–0xff.
 	level byte
+	// shadow holds the last value written to each register so only changes hit the bus.
+	shadow [256]byte
+	shadowValid bool
 }
 
 // findIris returns a Clock backed by the IS31FL3279 cdev, or nil if the device is absent.
@@ -93,7 +123,6 @@ func findIris() *Clock {
 		return nil
 	}
 	ic := &irisClock{level: 0xaa}
-	// Initialize the display controller.
 	ic.init()
 	return &Clock{alt: ic}
 }
@@ -106,14 +135,27 @@ func (ic *irisClock) init() {
 			irisWrite(row<<4|col, 0x00)
 		}
 	}
-	// Enable display columns. The stock firmware writes these three.
-	irisWrite(0x4f, 0xaa)
+	irisWrite(0x0a, 0x00) // rain (col a, row 0)
+	// Enable display — stock firmware (ledscreen) writes 0x5f, 0x6f.
+	// 0x4f shares the address with LED5 Blue (row 4, col 0xf) — clear it
+	// explicitly so a stale value from stock firmware or a prior run is gone.
+	irisWrite(0x4f, 0x00)
 	irisWrite(0x5f, 0xaa)
+	irisWrite(0x6f, 0xaa)
 	irisWrite(0x8f, 0xaa)
 }
 
 func irisWrite(reg, val byte) error {
 	return os.WriteFile(irisDevPath, []byte{reg, val}, 0o644)
+}
+
+// irisSet writes a register only if its value differs from the shadow, then updates the shadow.
+func (ic *irisClock) irisSet(reg, val byte) {
+	if ic.shadowValid && ic.shadow[reg] == val {
+		return
+	}
+	irisWrite(reg, val)
+	ic.shadow[reg] = val
 }
 
 // showFace renders a Face on the Iris display.
@@ -127,107 +169,134 @@ func (ic *irisClock) showFace(f Face, level byte) error {
 		text = text[len(text)-Digits:]
 	}
 
-	// Clear all 4 digit columns first.
-	for _, col := range irisDigitCols {
-		for row := byte(0); row <= 6; row++ {
-			irisWrite(row<<4|col, 0x00)
+	// Clock digits (columns 1–4).
+	for d, col := range irisDigitCols {
+		idx := d - (Digits - len(text))
+		var segs uint8
+		if idx >= 0 && idx < len(text) {
+			segs = font[text[idx]]
 		}
-	}
-
-	// Write active segments.
-	for i, r := range text {
-		col := irisDigitCols[Digits-len(text)+i]
-		segs := font[r]
 		for s := range 7 {
+			row := irisSegOrder[s]
 			if segs&(1<<s) != 0 {
-				row := irisSegOrder[s]
-				irisWrite(row<<4|col, level)
+				ic.irisSet(row<<4|col, level)
+			} else {
+				ic.irisSet(row<<4|col, 0x00)
 			}
 		}
 	}
 
 	// Colon.
 	if f.Colon {
-		irisWrite(0x4a, level)
-		irisWrite(0x5a, level)
+		ic.irisSet(0x4a, level)
+		ic.irisSet(0x5a, level)
 	} else {
-		irisWrite(0x4a, 0x00)
-		irisWrite(0x5a, 0x00)
+		ic.irisSet(0x4a, 0x00)
+		ic.irisSet(0x5a, 0x00)
 	}
 
-	// Alarm dot (lower right indicator).
+	// Alarm dot.
 	if f.Alarm {
-		irisWrite(0x6a, level)
+		ic.irisSet(0x6a, level)
 	} else {
-		irisWrite(0x6a, 0x00)
+		ic.irisSet(0x6a, 0x00)
 	}
 
-	// Temperature digits (columns 7–8), same 7-segment layout.
-	irisWriteDigitPair(irisColTemp1, irisColTemp2, f.Temperature, level)
+	// Temperature digits (columns 7–8).
+	ic.irisSetDigitPair(irisColTemp1, irisColTemp2, f.Temperature, level)
 
-	// Temperature unit (column 0xc): row 6 = °, row 5 = C top, row 3 = C bottom, row 2 = F bar.
+	// Temperature unit (column 0xc).
+	celsiusOn := f.Temperature != "" && f.Celsius
+	fahrenOn := f.Temperature != "" && !f.Celsius
+	percentOn := f.Humidity != ""
 	for row := byte(0); row <= 6; row++ {
-		irisWrite(row<<4|irisColUnit, 0x00)
-	}
-	if f.Temperature != "" {
-		irisWrite(0x6c, level) // degree symbol always on when temp shown
-		if f.Celsius {
-			irisWrite(0x5c, level) // C top arc
-			irisWrite(0x3c, level) // C bottom arc
-		} else {
-			irisWrite(0x5c, level) // F top
-			irisWrite(0x2c, level) // F bar
+		var v byte
+		switch row {
+		case 1:
+			if celsiusOn {
+				v = level
+			}
+		case 2:
+			if fahrenOn {
+				v = level
+			}
+		case 6:
+			if percentOn {
+				v = level
+			}
 		}
+		ic.irisSet(row<<4|irisColUnit, v)
 	}
 
 	// Humidity digits (columns 5–6).
-	irisWriteDigitPair(irisColHumid1, irisColHumid2, f.Humidity, level)
+	ic.irisSetDigitPair(irisColHumid1, irisColHumid2, f.Humidity, level)
 
-	// Weekday indicator (column 9): one row lit for the current day.
+	// AM/PM.
+	if f.PM == 1 {
+		ic.irisSet(0x2a, level)
+	} else {
+		ic.irisSet(0x2a, 0x00)
+	}
+	if f.PM == 0 {
+		ic.irisSet(0x3a, level)
+	} else {
+		ic.irisSet(0x3a, 0x00)
+	}
+
+	// Weekday (column 9).
 	for row := byte(0); row <= 6; row++ {
-		irisWrite(row<<4|irisColDay, 0x00)
-	}
-	if f.Weekday >= 0 && f.Weekday <= 6 {
-		irisWrite(byte(f.Weekday)<<4|irisColDay, level)
+		if f.Weekday >= 0 && row == byte(6-f.Weekday) {
+			ic.irisSet(row<<4|irisColDay, level)
+		} else {
+			ic.irisSet(row<<4|irisColDay, 0x00)
+		}
 	}
 
-	// Weather icon (column 0xb): one row lit for the current condition.
+	// Weather icons (column 0xb): up to two icons lit simultaneously.
 	for row := byte(0); row <= 6; row++ {
-		irisWrite(row<<4|irisColWx, 0x00)
+		if (f.WeatherIcon >= 0 && row == byte(f.WeatherIcon)) ||
+			(f.WeatherIcon2 >= 0 && row == byte(f.WeatherIcon2)) {
+			ic.irisSet(row<<4|irisColWx, level)
+		} else {
+			ic.irisSet(row<<4|irisColWx, 0x00)
+		}
 	}
-	if f.WeatherIcon >= 0 && f.WeatherIcon <= 6 {
-		irisWrite(byte(f.WeatherIcon)<<4|irisColWx, level)
+	// Thunderstorm (0x1a) and Rain (0x0a) — column 0xa, outside weather column.
+	if f.Thunder {
+		ic.irisSet(0x1a, level)
+	} else {
+		ic.irisSet(0x1a, 0x00)
+	}
+	if f.Rain {
+		ic.irisSet(0x0a, level)
+	} else {
+		ic.irisSet(0x0a, 0x00)
 	}
 
+	ic.shadowValid = true
 	ic.last = &f
 	return nil
 }
 
-// irisWriteDigitPair writes a two-character digit string to two adjacent 7-segment columns.
-func irisWriteDigitPair(col1, col2 byte, text string, level byte) {
+// irisSetDigitPair writes a two-character digit string to two adjacent 7-segment columns,
+// skipping registers whose value has not changed.
+func (ic *irisClock) irisSetDigitPair(col1, col2 byte, text string, level byte) {
 	cols := [2]byte{col1, col2}
-	// Clear both columns.
-	for _, col := range cols {
-		for row := byte(0); row <= 6; row++ {
-			irisWrite(row<<4|col, 0x00)
-		}
-	}
 	runes := []rune(text)
-	if len(runes) == 0 {
-		return
-	}
 	if len(runes) == 1 {
 		runes = []rune{' ', runes[0]}
 	}
-	for i, r := range runes {
-		if i >= 2 {
-			break
+	for i, col := range cols {
+		var segs uint8
+		if i < len(runes) {
+			segs = font[runes[i]]
 		}
-		segs := font[r]
 		for s := range 7 {
+			row := irisSegOrder[s]
 			if segs&(1<<s) != 0 {
-				row := irisSegOrder[s]
-				irisWrite(row<<4|cols[i], level)
+				ic.irisSet(row<<4|col, level)
+			} else {
+				ic.irisSet(row<<4|col, 0x00)
 			}
 		}
 	}
@@ -286,15 +355,22 @@ func (ic *irisClock) show(f Frame) error {
 
 // off darkens the entire display: time, colon, alarm dot, and all auxiliary areas.
 func (ic *irisClock) off() error {
+	ic.mu.Lock()
+	defer ic.mu.Unlock()
 	allCols := []byte{1, 2, 3, 4, irisColHumid1, irisColHumid2, irisColTemp1, irisColTemp2, irisColDay, irisColWx, irisColUnit}
 	for _, col := range allCols {
 		for row := byte(0); row <= 6; row++ {
 			irisWrite(row<<4|col, 0x00)
 		}
 	}
-	irisWrite(0x4a, 0x00)
-	irisWrite(0x5a, 0x00)
-	irisWrite(0x6a, 0x00)
+	irisWrite(0x0a, 0x00) // rain
+	irisWrite(0x1a, 0x00) // thunderstorm
+	irisWrite(0x2a, 0x00) // PM
+	irisWrite(0x3a, 0x00) // AM
+	irisWrite(0x4a, 0x00) // colon lower
+	irisWrite(0x5a, 0x00) // colon upper
+	irisWrite(0x6a, 0x00) // alarm
+	ic.shadowValid = false
 	ic.last = nil
 	return nil
 }

@@ -115,11 +115,17 @@ type Face struct {
 
 	// Iris-only fields, ignored on the LP5036 readout. Temperature and Humidity are two-character
 	// strings of digits; Weekday is 0–6 (Sunday–Saturday), -1 for none; WeatherIcon indexes into
-	// the IS31FL3279 weather column's rows, -1 for none; Celsius selects °C vs °F.
+	// the IS31FL3279 weather column's rows, -1 for none; PM is 0 for AM, 1 for PM, -1 for off
+	// (24-hour mode); Thunder lights the thunderstorm icon (0x1a); Rain lights
+	// the rain icon (0x0a); Celsius selects °C vs °F.
 	Temperature string
 	Humidity    string
 	Weekday     int
-	WeatherIcon int
+	WeatherIcon  int
+	WeatherIcon2 int // second weather icon row, -1 for none
+	PM           int
+	Thunder      bool
+	Rain         bool
 	Celsius     bool
 }
 

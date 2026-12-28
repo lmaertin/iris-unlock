@@ -12,17 +12,23 @@ import (
 )
 
 // irisWeather fills the Iris-only Face fields from the current weather and time.
-func irisWeather(f *segclock.Face, now time.Time) {
-	// Weekday: the Lenovo display starts the week on Sunday (row 0).
-	// Go's time.Weekday() gives Sunday=0 .. Saturday=6, which matches directly.
+func irisWeather(f *segclock.Face, now time.Time, clock24 bool) {
+	f.WeatherIcon = -1
+	f.WeatherIcon2 = -1
 	f.Weekday = int(now.Weekday())
+
+	if !clock24 {
+		if now.Hour() >= 12 {
+			f.PM = 1
+		} else {
+			f.PM = 0
+		}
+	}
 
 	w := home.Get().Weather()
 	if w.Temp == "" && w.Condition == "" {
 		return
 	}
-
-	// Temperature: strip the trailing "°" and any decimal, keep up to 2 digits.
 	if t := w.Temp; t != "" {
 		t = strings.TrimSuffix(t, "°")
 		if dot := strings.Index(t, "."); dot >= 0 {
@@ -36,7 +42,6 @@ func irisWeather(f *segclock.Face, now time.Time) {
 		f.Celsius = !config.Get().Home.Fahrenheit()
 	}
 
-	// Humidity: strip the trailing "%", keep digits.
 	if h := w.Humidity; h != "" {
 		h = strings.TrimSuffix(h, "%")
 		if len(h) > 2 {
@@ -45,5 +50,7 @@ func irisWeather(f *segclock.Face, now time.Time) {
 		f.Humidity = h
 	}
 
-	f.WeatherIcon = segclock.WeatherIconFor(w.Condition)
+	f.WeatherIcon, f.WeatherIcon2 = segclock.WeatherIconsFor(w.Condition)
+	f.Thunder = segclock.IsThunder(w.Condition)
+	f.Rain = segclock.IsRain(w.Condition)
 }

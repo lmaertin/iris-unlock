@@ -4,7 +4,7 @@ package gpio
 
 import "errors"
 
-// The Iris has no hardware GPIO mute line. Its mute button is an evdev key (mc3416_input, key 473)
+// The Iris has no hardware GPIO mute line. Its mute button is an evdev key (mc3416_input, key 249)
 // handled by the buttons package, and the microphone cut is software-only. Microphone() and LED()
 // return errors to let the caller fall back to the software mute.
 

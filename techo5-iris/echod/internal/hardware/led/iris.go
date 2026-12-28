@@ -48,11 +48,7 @@ func irisSetFrame(vals []byte) error {
 		row := byte(led)
 		irisLEDWrite(row<<4|0x0d, rb)
 		irisLEDWrite(row<<4|0x0e, gb)
-		// LED5 Blue = register 0x4f conflicts with display init. Skip it to avoid
-		// resetting the display controller; LED5 is effectively RG-only.
-		if led < 4 {
-			irisLEDWrite(row<<4|0x0f, bb)
-		}
+		irisLEDWrite(row<<4|0x0f, bb)
 	}
 	return nil
 }

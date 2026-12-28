@@ -21,8 +21,9 @@ const (
 	OutputBoth      Output = "both"
 )
 
-// The Iris uses a TAS5805M on I2C 0x31 for its speaker, same as the Echo Dot 4 with clock (ganache).
-// The ALSA card is AML-AUGESOUND with playback on device 0 and capture on device 1.
+// The Iris uses an ESMT AD82128 (sn5805 driver) on I2C bus 0 at 0x2d for its speaker.
+// The ALSA card is AML-AUGESOUND with TDM-C playback on device 0.
+// The amp needs to be moved from Deep Sleep to Play over I2C before audio comes out (amp_iris.go).
 var initSequence []kctl
 var pathSequence = map[Output][]kctl{
 	OutputSpeaker: {},
@@ -33,6 +34,7 @@ func init() {
 	hissingAmp = func() bool { return false }
 	toneCeilingStep = func() int { return 0 }
 	topLimitStep = func() int { return 0 }
+	tuningDirs = nil
 }
 
 const jackState = ""
@@ -44,9 +46,9 @@ const VolumeSteps = config.VolumeSteps
 
 var volumeCurves = map[Output][VolumeSteps + 1]float64{
 	OutputSpeaker: {
-		-90, -33, -30, -26, -25, -23, -21, -19, -17, -16,
-		-14, -13, -12, -10, -9, -8, -7, -5, -5, -4,
-		-4, -4, -4, -3, -3, -3, -3, -3, -2, -1, 0,
+		-90, -39, -36, -32, -31, -29, -27, -25, -23, -22,
+		-20, -19, -18, -16, -15, -14, -13, -11, -11, -10,
+		-10, -10, -10, -9, -9, -9, -9, -9, -8, -7, -6,
 	},
 }
 
@@ -67,7 +69,7 @@ func gainForStep(out Output, step int) float32 {
 
 const (
 	period  = 1024
-	periods = 4
+	periods = 32
 )
 
 const DRAMHold = ""
@@ -81,7 +83,12 @@ var idleGate *ampGate
 
 const mayHaveTAS5805M = true
 const OutputBoost = 1.0
+
+// DriverTuning is off: the software FIR filter (EQ_100.cfg, 1024 taps) saturates
+// the A113X CPU during music streaming. Speaker EQ is loaded into the SN5805's
+// hardware DSP biquad slots instead (amp_iris.go, irisLoadDSPEQ).
 const DriverTuning = false
+
 var tuningSet *asp.Set
 var firstCurves = map[string][VolumeSteps + 1]float64{}
 var builtinMusicRows = map[string][VolumeSteps + 1]int{}
