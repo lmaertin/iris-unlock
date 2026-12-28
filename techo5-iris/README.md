@@ -127,6 +127,7 @@ The tuning files in `speaker/` were extracted from the stock firmware's `tonlyeq
 - ESPHome/Home Assistant integration
 - Wake word selection (microWakeWord models)
 - NTP time sync (after WiFi connects)
+- AirPlay 1 (classic) and AirPlay 2 streaming via shairport-sync / nqptp
 
 ### Display features
 
@@ -157,9 +158,5 @@ Temperature and humidity require a Home Assistant weather entity (e.g. `weather.
 | Action | 504 | Invoke assistant (long hold: reset WiFi) |
 | Alarm | 411 | Dismiss/snooze ringing alarm (no-op otherwise) |
 | Mute switch (back) | n/a | Hardware mic mute + display icon (not readable in software) |
-
-## What's not implemented
-
-- AW20108 auxiliary display controller (I2C 0x3a, no driver bound)
 
 See [echod_test_results.md](echod_test_results.md) for detailed hardware test results.
