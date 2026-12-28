@@ -160,7 +160,6 @@ Temperature and humidity require a Home Assistant weather entity (e.g. `weather.
 
 ## What's not implemented
 
-- Rain LED (register 0x0a confirmed from stock firmware, lights during boot splash, but does not respond to software writes — may need kernel-level init)
 - AW20108 auxiliary display controller (I2C 0x3a, no driver bound)
 
 See [echod_test_results.md](echod_test_results.md) for detailed hardware test results.
