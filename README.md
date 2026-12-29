@@ -62,11 +62,16 @@ The install scripts, board hooks and support files live in
 - The hardware mute switch on the back independently controls mic and display
   mute icon — it is not visible in software
 
-## Credits
+## Acknowledgements
 
+- [luna-clockd](https://github.com/lmaertin/luna-clockd) — unlock method for the
+  Google model (CD-4N341Y) of the same clock; the Amlogic burn-mode approach used
+  here is based on that work
 - [pyamlboot](https://github.com/superna9999/pyamlboot) by Neil Armstrong
-  (superna9999) and contributors (Apache-2.0): the Amlogic USB burn-mode
-  protocol library this tool is built on. It is a dependency, not bundled here.
+  (superna9999) and contributors (Apache-2.0) — the Amlogic USB burn-mode protocol
+  library this tool is built on
+- [techo5](https://github.com/HuskerMinion/techo5) by HuskerMinion — the custom
+  firmware platform that runs on the unlocked device
 
 ## License
 
