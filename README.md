@@ -19,41 +19,45 @@ no vendor tools, no additional hardware beyond soldering 4 test pads.
 
 After unlock, partitions can be flashed via `fastboot flash`.
 
-## Requirements
+## Quick start
 
-- Soldered USB connection to the 4 test pads on the power board (see [HOWTO](HOWTO.md))
-- Python 3.6+
-- `pip install pyamlboot` (from git for the latest API)
-- `mtd-utils` (for `mkfs.ubifs`)
-- Linux host with USB access to the device in burn mode (`1b8e:c003`)
-
-## Usage
-
-```
-sudo python3 iris_unlock.py                # root only
-sudo python3 iris_unlock.py --unlock-bootloader   # root + unlock bootloader
-```
-
-Start the script, then plug in power. It catches the burn window by itself.
-See [HOWTO.md](HOWTO.md) for the full step-by-step guide.
-
-## Installing TECHO5
-
-After unlocking, install [TECHO5 for Lenovo](https://github.com/lmaertin/techo5-lenovo)
-to turn the clock into a Home Assistant voice satellite:
+Solder USB wires to the 4 test pads on the power board (see [HOWTO](HOWTO.md)),
+then run:
 
 ```bash
-git clone https://github.com/lmaertin/techo5-lenovo.git
-cd techo5-lenovo/tools/linux/iris
-./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork" --wifi-pass "secret"
+curl -sL https://raw.githubusercontent.com/lmaertin/iris-unlock/main/run.sh | sudo bash
 ```
 
-See the [install guide](https://github.com/lmaertin/techo5-lenovo/blob/main/docs/install-iris.md)
-and the [Iris board README](https://github.com/lmaertin/techo5-lenovo/blob/main/tools/linux/iris/README.md)
-for details.
+With bootloader unlock:
 
-The install scripts, board hooks and support files live in
-[techo5-lenovo/tools/linux/iris/](https://github.com/lmaertin/techo5-lenovo/tree/main/tools/linux/iris).
+```bash
+curl -sL https://raw.githubusercontent.com/lmaertin/iris-unlock/main/run.sh | sudo bash -s -- --unlock-bootloader
+```
+
+The script installs dependencies (pyamlboot, mtd-utils) automatically in a
+temporary Python venv. Start the script, then plug in power — it catches the
+burn window by itself.
+
+See [HOWTO.md](HOWTO.md) for the full step-by-step guide.
+
+## Manual usage
+
+If you prefer to set things up yourself:
+
+```
+pip install pyamlboot
+sudo python3 iris_unlock.py                        # root only
+sudo python3 iris_unlock.py --unlock-bootloader    # root + unlock bootloader
+```
+
+Requires Python 3.6+, `mtd-utils` (for `mkfs.ubifs`), and Linux with USB
+access to the device in burn mode (`1b8e:c003`).
+
+## After unlocking
+
+With ADB root access you can install custom firmware. See
+[techo5-lenovo](https://github.com/lmaertin/techo5-lenovo/tree/main/tools/linux/iris)
+for running TECHO5 on the Iris.
 
 ## Notes
 
