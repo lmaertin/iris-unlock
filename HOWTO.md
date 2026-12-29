@@ -78,12 +78,9 @@ Clock PCB          USB cable (cut end)
   VBUS ──────────── Red    (5V)
 ```
 
-![USB wires soldered to test pads](photos/usb_wires_soldered.jpg)
-
-The photo above shows thin enamelled wires soldered to the four USB pads. The pads
-are part of the 2×5 grid between the two 4R7 inductors and the SOT-23 components
-(marked 24CA). Use the **top four pads** — the bottom pads (DET, VBAT, DC12V) are
-for the power supply and must not be connected.
+The pads are part of the 2×5 grid between the two 4R7 inductors and the SOT-23
+components (marked 24CA). Use the **top four pads** — the bottom pads (DET, VBAT,
+DC12V) are for the power supply and must not be connected.
 
 > **VBUS is required!** Unlike other Amazon Echo devices, this clock needs VBUS connected for USB detection to work. The clock is still powered by its own USB-C power cable — VBUS is only used for signaling.
 >

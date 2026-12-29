@@ -21,7 +21,7 @@ After unlock, partitions can be flashed via `fastboot flash`.
 
 ## Requirements
 
-- Soldered USB connection to the 4 test pads on the power board (see [HOWTO](HOWTO.md) with photos)
+- Soldered USB connection to the 4 test pads on the power board (see [HOWTO](HOWTO.md))
 - Python 3.6+
 - `pip install pyamlboot` (from git for the latest API)
 - `mtd-utils` (for `mkfs.ubifs`)
