@@ -100,14 +100,14 @@ sudo python3 iris_unlock.py
 
 **Root + unlock bootloader:**
 ```bash
-sudo python3 iris_unlock.py --unlock
+sudo python3 iris_unlock.py --unlock-bootloader
 ```
 
 The script will:
 1. Print compatibility and requirements
 2. Build a minimal UBIFS image with `upper/` and `work/`
 3. Wait for the device in USB burn mode
-4. With `--unlock`: set `lock=00000000` (enables fastboot flash)
+4. With `--unlock-bootloader`: set `lock=00000000` (enables fastboot flash)
 5. Verify DRAM and the written UBI volume
 6. Reboot and wait for USB VID/PID `18d1:4e26` with `lsusb`
 
@@ -282,7 +282,7 @@ The clock runs Buildroot Linux with an OverlayFS setup:
 
 | Script | Purpose |
 |--------|---------|
-| `iris_unlock.py` | Root the clock (+ optional `--unlock` for bootloader) |
+| `iris_unlock.py` | Root the clock (+ optional `--unlock-bootloader`) |
 | `bootmode.py` | Switch between normal/fastboot boot via burn mode |
 | `display.sh` | Control the 7-segment display, icons, and RGB LEDs |
 | `demo_animation.sh` | 8-act demo animation (digits, icons, RGB effects) |

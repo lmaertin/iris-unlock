@@ -31,7 +31,7 @@ After unlock, partitions can be flashed via `fastboot flash`.
 
 ```
 sudo python3 iris_unlock.py                # root only
-sudo python3 iris_unlock.py --unlock       # root + unlock bootloader
+sudo python3 iris_unlock.py --unlock-bootloader   # root + unlock bootloader
 ```
 
 Start the script, then plug in power. It catches the burn window by itself.

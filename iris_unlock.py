@@ -19,12 +19,13 @@ Requirements:
 Usage:
   1. Unplug the clock from power
   2. Connect USB cable (soldered to test pads) to your PC
-  3. Run:  sudo python3 iris_unlock.py [--unlock]
+  3. Run:  sudo python3 iris_unlock.py [--unlock-bootloader]
   4. Plug in power — the script catches the boot ROM window
   5. Wait for "DONE" then check: adb shell
 
 Flags:
-  --unlock    Also unlock the bootloader (sets lock=00000000 and
+  --unlock-bootloader
+              Also unlock the bootloader (sets lock=00000000 and
               secure=no/unlocked=yes in fastboot). After unlock,
               partitions can be flashed via: fastboot flash boot boot.img
 
@@ -34,7 +35,7 @@ The script:
   - Writes and mounts it as UBI volume data
   - Verifies /upper/etc/init.d/S01adbd before reboot
   - Sets bootcmd to normal boot and waits for USB ID 18d1:4e26
-  - With --unlock: sets lock=00000000 before saveenv
+  - With --unlock-bootloader: sets lock=00000000 before saveenv
 
 License: MIT — use at your own risk.
 """
@@ -326,7 +327,7 @@ def confirm_compatible_model():
 
 def main():
     parser = argparse.ArgumentParser(description="Root & unlock Lenovo Smart Clock Essential (Alexa) CD-4N342Y")
-    parser.add_argument("--unlock", action="store_true", help="Also unlock the bootloader for fastboot flash")
+    parser.add_argument("--unlock-bootloader", action="store_true", dest="unlock", help="Also unlock the bootloader for fastboot flash")
     args = parser.parse_args()
 
     print_start_banner(do_unlock=args.unlock)
