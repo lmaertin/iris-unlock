@@ -84,25 +84,20 @@ def log(msg):
 
 
 def cmd(soc, c, wait=2):
-    for attempt in range(3):
+    for _ in range(3):
         try:
             soc.bulkCmd(c, read_status=False)
             time.sleep(wait)
             try:
-                raw = bytes(soc.bulkCmdStat(timeout=5000))
-                r = raw.split(b"\x00")[0]
-                if b"success" not in r:
-                    log("  [%s] raw response (%d bytes): %r" % (c, len(raw), raw[:64]))
-            except Exception as stat_exc:
-                log("  [%s] bulkCmdStat exception: %s: %s" % (c, type(stat_exc).__name__, stat_exc))
+                r = bytes(soc.bulkCmdStat(timeout=5000)).split(b"\x00")[0]
+            except:
                 r = b"(no reply)"
             return r
         except Exception as e:
             if "disconnected" in str(e).lower():
                 return b"DISCONNECTED"
-            log("  [%s] bulkCmd attempt %d exception: %s: %s" % (c, attempt + 1, type(e).__name__, e))
             time.sleep(0.3)
-    return b"(cmd send failed)"
+    return b"(failed)"
 
 
 def build_ubifs_image():
@@ -248,8 +243,8 @@ def wait_for_device():
     while True:
         try:
             soc = pyamlboot.AmlogicSoC(VID, PID)
-            ident = soc.identify()
-            log("Device found! identify(): %s" % ident)
+            soc.identify()
+            log("Device found!")
             return soc
         except KeyboardInterrupt:
             raise
