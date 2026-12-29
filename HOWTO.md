@@ -252,7 +252,8 @@ The clock runs Buildroot Linux with an OverlayFS setup:
 ## Troubleshooting
 
 **Device not detected (`1b8e:c003` doesn't appear in `lsusb`):**
-- Check your solder joints on DP/DM
+- Check your solder joints on DP, DM, GND and VBUS (all four are required)
+- VBUS must be connected — unlike other devices, the A113X needs it for USB detection
 - Make sure USB ground is shared (connect GND wire or use same power strip)
 - The burn mode window is very short (~750ms) — the script polls continuously, just plug in power while it's running
 
