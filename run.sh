@@ -54,10 +54,11 @@ echo "--- Setting up Python environment..."
 "$PYTHON" -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet pyamlboot
 
-# Download the unlock script and UBIFS image
+# Download the unlock script and pre-built UBIFS image
 echo "--- Downloading iris-unlock..."
 curl -sL "$REPO_URL/iris_unlock.py" -o "$WORK/iris_unlock.py"
-curl -sL "$REPO_URL/overlay.ubifs.gz" -o "$WORK/overlay.ubifs.gz"
+mkdir -p "$WORK/misc"
+curl -sL "$REPO_URL/misc/overlay.ubifs.gz" -o "$WORK/misc/overlay.ubifs.gz"
 
 # Run
 echo "--- Starting unlock..."

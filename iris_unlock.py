@@ -38,7 +38,7 @@ The script:
 License: MIT
 """
 
-import sys, os, time, subprocess, struct, argparse, platform
+import sys, os, time, tempfile, subprocess, struct, argparse, platform
 import shutil, gzip
 
 try:
@@ -80,8 +80,8 @@ case "$1" in
 esac
 """
 
-UBIFS_IMAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "overlay.ubifs.gz")
-
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_UBIFS_FALLBACK = os.path.join(_SCRIPT_DIR, "misc", "overlay.ubifs.gz")
 
 
 def log(msg):
@@ -106,13 +106,50 @@ def cmd(soc, c, wait=2):
 
 
 def build_ubifs_image():
-    if not os.path.isfile(UBIFS_IMAGE):
-        print("ERROR: %s not found." % UBIFS_IMAGE)
-        print("       It should be next to iris_unlock.py.")
+    if shutil.which("mkfs.ubifs"):
+        log("Building UBIFS image...")
+        tmpdir = tempfile.mkdtemp(prefix="clock_overlay_")
+        rootd = os.path.join(tmpdir, "root")
+        initd = os.path.join(rootd, "upper", "etc", "init.d")
+        workd = os.path.join(rootd, "work")
+        os.makedirs(initd)
+        os.makedirs(workd)
+
+        for name, content in [
+            ("S01adbd", ADBD_INIT),
+            ("S04disable_rndis", DISABLE_RNDIS),
+        ]:
+            path = os.path.join(initd, name)
+            with open(path, "wb") as f:
+                f.write(content)
+            os.chmod(path, 0o755)
+
+        outfile = os.path.join(tmpdir, "overlay.ubifs")
+        try:
+            subprocess.check_call([
+                "mkfs.ubifs",
+                "-r", rootd,
+                "-m", "4096",
+                "-e", "253952",
+                "-c", "2048",
+                "-o", outfile,
+            ], stdout=subprocess.DEVNULL)
+        except subprocess.CalledProcessError as exc:
+            print("ERROR: mkfs.ubifs failed with exit status %d" % exc.returncode)
+            sys.exit(1)
+
+        with open(outfile, "rb") as f:
+            data = f.read()
+        shutil.rmtree(tmpdir, ignore_errors=True)
+    elif os.path.isfile(_UBIFS_FALLBACK):
+        log("mkfs.ubifs not found — using pre-built image...")
+        with open(_UBIFS_FALLBACK, "rb") as f:
+            data = gzip.decompress(f.read())
+    else:
+        print("ERROR: mkfs.ubifs not found and no pre-built image at %s" % _UBIFS_FALLBACK)
+        print("       Install mtd-utils or clone the full repo.")
         sys.exit(1)
-    log("Loading UBIFS image from %s..." % os.path.basename(UBIFS_IMAGE))
-    with open(UBIFS_IMAGE, "rb") as f:
-        data = gzip.decompress(f.read())
+
     log("UBIFS image: %d bytes (%.1f MB)" % (len(data), len(data) / 1024 / 1024))
     return data
 
