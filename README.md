@@ -34,9 +34,9 @@ With bootloader unlock:
 curl -sL https://raw.githubusercontent.com/lmaertin/iris-unlock/main/run.sh | sudo bash -s -- --unlock-bootloader
 ```
 
-The script installs dependencies (pyamlboot, mtd-utils) automatically in a
-temporary Python venv. Start the script, then plug in power — it catches the
-burn window by itself.
+**Requires Linux.** The Amlogic USB burn-mode protocol does not work reliably on
+macOS. The script installs pyamlboot automatically in a temporary Python venv.
+Start the script, then plug in power — it catches the burn window by itself.
 
 See [HOWTO.md](HOWTO.md) for the full step-by-step guide.
 
@@ -50,8 +50,7 @@ sudo python3 iris_unlock.py                        # root only
 sudo python3 iris_unlock.py --unlock-bootloader    # root + unlock bootloader
 ```
 
-Requires Python 3.6+, `mtd-utils` (for `mkfs.ubifs`), and Linux with USB
-access to the device in burn mode (`1b8e:c003`).
+Requires Linux, Python 3.6+ and USB access to the device in burn mode (`1b8e:c003`).
 
 ## After unlocking
 

@@ -7,9 +7,8 @@
 set -euo pipefail
 
 REPO_URL="https://raw.githubusercontent.com/lmaertin/iris-unlock/main"
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/iris-unlock.XXXXXX")
+WORK=$(mktemp -d /tmp/iris-unlock.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
-OS=$(uname -s)
 
 # Read from terminal even when piped
 ask_yn() {
@@ -27,7 +26,6 @@ ask_yn() {
 
 echo "=== iris-unlock ==="
 echo "    work dir: $WORK"
-echo "    platform: $OS"
 
 # Check root
 if [ "$(id -u)" -ne 0 ]; then
@@ -35,44 +33,17 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-# Check platform
-if [ "$OS" != "Linux" ] && [ "$OS" != "Darwin" ]; then
-    echo "ERROR: Linux or macOS required."
+# Check Linux
+if [ "$(uname -s)" != "Linux" ]; then
+    echo "ERROR: Linux required."
+    echo "       The Amlogic USB burn-mode protocol does not work reliably on macOS."
     exit 1
 fi
 
-# --- Collect missing dependencies ---
-NEED_LIBUSB=0
-NEED_MTDUTILS=0
+# Optional: install mtd-utils for building UBIFS from source
+if ! command -v mkfs.ubifs >/dev/null 2>&1; then
+    echo "    mkfs.ubifs: not found (will use pre-built image)"
 
-if [ "$OS" = "Darwin" ]; then
-    BREW_USER="${SUDO_USER:-$(logname)}"
-    if ! sudo -u "$BREW_USER" brew list libusb >/dev/null 2>&1; then
-        NEED_LIBUSB=1
-    else
-        echo "    libusb: installed"
-    fi
-elif [ "$OS" = "Linux" ]; then
-    if ! command -v mkfs.ubifs >/dev/null 2>&1; then
-        NEED_MTDUTILS=1
-        echo "    mkfs.ubifs: not found (will use pre-built image)"
-    fi
-fi
-
-# --- Ask before installing anything ---
-if [ "$NEED_LIBUSB" -eq 1 ]; then
-    if command -v brew >/dev/null 2>&1 || sudo -u "$BREW_USER" command -v brew >/dev/null 2>&1; then
-        if ask_yn "Install libusb via Homebrew? (required for USB access)"; then
-            sudo -u "$BREW_USER" brew install libusb || echo "    WARNING: brew install failed — pyamlboot may not find libusb."
-        else
-            echo "    Skipping — pyamlboot may fail without libusb."
-        fi
-    else
-        echo "    WARNING: Homebrew not found — install libusb manually if pyamlboot fails."
-    fi
-fi
-
-if [ "$NEED_MTDUTILS" -eq 1 ]; then
     PKG_CMD=""
     if command -v apt-get >/dev/null 2>&1; then PKG_CMD="apt-get install -y mtd-utils"
     elif command -v pacman >/dev/null 2>&1; then PKG_CMD="pacman -S --noconfirm mtd-utils"

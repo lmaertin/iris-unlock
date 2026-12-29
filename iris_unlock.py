@@ -12,7 +12,7 @@ CD-4N342Y; for the Google model (CD-4N341Y) see luna-clockd.
 Requirements:
   - Python 3.6+
   - pyamlboot: pip install pyamlboot
-  - Linux or macOS with USB access to the device
+  - Linux with USB access to the device
 
 Usage:
   1. Unplug the clock from power
@@ -38,7 +38,7 @@ The script:
 License: MIT
 """
 
-import sys, os, time, tempfile, subprocess, struct, argparse, platform
+import sys, os, time, tempfile, subprocess, struct, argparse
 import shutil, gzip
 
 try:
@@ -156,25 +156,15 @@ def build_ubifs_image():
 
 
 def _check_usb_device(vid_pid):
-    if shutil.which("lsusb"):
-        try:
-            out = subprocess.check_output(
-                ["lsusb"], stderr=subprocess.STDOUT, timeout=3
-            ).decode("utf-8", errors="replace")
-            return vid_pid in out
-        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
-            return False
-    if platform.system() == "Darwin":
-        try:
-            out = subprocess.check_output(
-                ["system_profiler", "SPUSBDataType"],
-                stderr=subprocess.STDOUT, timeout=10
-            ).decode("utf-8", errors="replace")
-            v, p = vid_pid.split(":")
-            return ("0x" + v) in out and ("0x" + p) in out
-        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
-            return False
-    return False
+    if not shutil.which("lsusb"):
+        return False
+    try:
+        out = subprocess.check_output(
+            ["lsusb"], stderr=subprocess.STDOUT, timeout=3
+        ).decode("utf-8", errors="replace")
+        return vid_pid in out
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        return False
 
 
 def wait_for_expected_device(timeout=90):
