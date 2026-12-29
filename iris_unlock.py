@@ -38,8 +38,7 @@ The script:
 License: MIT
 """
 
-import sys, os, time, tempfile, subprocess, struct, argparse
-import shutil, gzip
+import sys, os, time, tempfile, subprocess, struct, argparse, shutil
 
 try:
     from pyamlboot import pyamlboot
@@ -80,10 +79,6 @@ case "$1" in
 esac
 """
 
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-_UBIFS_FALLBACK = os.path.join(_SCRIPT_DIR, "misc", "overlay.ubifs.gz")
-
-
 def log(msg):
     print("[*] %s" % msg, flush=True)
 
@@ -106,49 +101,47 @@ def cmd(soc, c, wait=2):
 
 
 def build_ubifs_image():
-    if shutil.which("mkfs.ubifs"):
-        log("Building UBIFS image...")
-        tmpdir = tempfile.mkdtemp(prefix="clock_overlay_")
-        rootd = os.path.join(tmpdir, "root")
-        initd = os.path.join(rootd, "upper", "etc", "init.d")
-        workd = os.path.join(rootd, "work")
-        os.makedirs(initd)
-        os.makedirs(workd)
-
-        for name, content in [
-            ("S01adbd", ADBD_INIT),
-            ("S04disable_rndis", DISABLE_RNDIS),
-        ]:
-            path = os.path.join(initd, name)
-            with open(path, "wb") as f:
-                f.write(content)
-            os.chmod(path, 0o755)
-
-        outfile = os.path.join(tmpdir, "overlay.ubifs")
-        try:
-            subprocess.check_call([
-                "mkfs.ubifs",
-                "-r", rootd,
-                "-m", "4096",
-                "-e", "253952",
-                "-c", "2048",
-                "-o", outfile,
-            ], stdout=subprocess.DEVNULL)
-        except subprocess.CalledProcessError as exc:
-            print("ERROR: mkfs.ubifs failed with exit status %d" % exc.returncode)
-            sys.exit(1)
-
-        with open(outfile, "rb") as f:
-            data = f.read()
-        shutil.rmtree(tmpdir, ignore_errors=True)
-    elif os.path.isfile(_UBIFS_FALLBACK):
-        log("mkfs.ubifs not found — using pre-built image...")
-        with open(_UBIFS_FALLBACK, "rb") as f:
-            data = gzip.decompress(f.read())
-    else:
-        print("ERROR: mkfs.ubifs not found and no pre-built image at %s" % _UBIFS_FALLBACK)
-        print("       Install mtd-utils or clone the full repo.")
+    if not shutil.which("mkfs.ubifs"):
+        print("ERROR: mkfs.ubifs not found. Install mtd-utils:")
+        print("       apt install mtd-utils   (Debian/Ubuntu)")
+        print("       pacman -S mtd-utils     (Arch)")
+        print("       dnf install mtd-utils   (Fedora)")
         sys.exit(1)
+
+    log("Building UBIFS image...")
+    tmpdir = tempfile.mkdtemp(prefix="clock_overlay_")
+    rootd = os.path.join(tmpdir, "root")
+    initd = os.path.join(rootd, "upper", "etc", "init.d")
+    workd = os.path.join(rootd, "work")
+    os.makedirs(initd)
+    os.makedirs(workd)
+
+    for name, content in [
+        ("S01adbd", ADBD_INIT),
+        ("S04disable_rndis", DISABLE_RNDIS),
+    ]:
+        path = os.path.join(initd, name)
+        with open(path, "wb") as f:
+            f.write(content)
+        os.chmod(path, 0o755)
+
+    outfile = os.path.join(tmpdir, "overlay.ubifs")
+    try:
+        subprocess.check_call([
+            "mkfs.ubifs",
+            "-r", rootd,
+            "-m", "4096",
+            "-e", "253952",
+            "-c", "2048",
+            "-o", outfile,
+        ], stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as exc:
+        print("ERROR: mkfs.ubifs failed with exit status %d" % exc.returncode)
+        sys.exit(1)
+
+    with open(outfile, "rb") as f:
+        data = f.read()
+    shutil.rmtree(tmpdir, ignore_errors=True)
 
     log("UBIFS image: %d bytes (%.1f MB)" % (len(data), len(data) / 1024 / 1024))
     return data

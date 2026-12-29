@@ -40,10 +40,8 @@ if [ "$(uname -s)" != "Linux" ]; then
     exit 1
 fi
 
-# Optional: install mtd-utils for building UBIFS from source
+# Ensure mtd-utils is available
 if ! command -v mkfs.ubifs >/dev/null 2>&1; then
-    echo "    mkfs.ubifs: not found (will use pre-built image)"
-
     PKG_CMD=""
     if command -v apt-get >/dev/null 2>&1; then PKG_CMD="apt-get install -y mtd-utils"
     elif command -v pacman >/dev/null 2>&1; then PKG_CMD="pacman -S --noconfirm mtd-utils"
@@ -52,9 +50,15 @@ if ! command -v mkfs.ubifs >/dev/null 2>&1; then
     fi
 
     if [ -n "$PKG_CMD" ]; then
-        if ask_yn "Install mtd-utils? (optional — builds UBIFS from source instead of using pre-built image)"; then
+        if ask_yn "Install mtd-utils? (required for building the UBIFS image)"; then
             $PKG_CMD
+        else
+            echo "ERROR: mtd-utils is required."
+            exit 1
         fi
+    else
+        echo "ERROR: mkfs.ubifs not found. Install mtd-utils for your distro."
+        exit 1
     fi
 fi
 
@@ -77,11 +81,9 @@ echo "--- Setting up Python environment..."
 "$PYTHON" -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet pyamlboot
 
-# Download the unlock script and pre-built UBIFS image
+# Download the unlock script
 echo "--- Downloading iris-unlock..."
 curl -sL "$REPO_URL/iris_unlock.py" -o "$WORK/iris_unlock.py"
-mkdir -p "$WORK/misc"
-curl -sL "$REPO_URL/misc/overlay.ubifs.gz" -o "$WORK/misc/overlay.ubifs.gz"
 
 # Run
 echo "--- Starting unlock..."
