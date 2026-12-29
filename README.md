@@ -52,8 +52,7 @@ See the [install guide](https://github.com/lmaertin/techo5-lenovo/blob/main/docs
 and the [Iris board README](https://github.com/lmaertin/techo5-lenovo/blob/main/tools/linux/iris/README.md)
 for details.
 
-The techo5-iris sources in this repository are a reference copy; the canonical
-install scripts and support files live in
+The install scripts, board hooks and support files live in
 [techo5-lenovo/tools/linux/iris/](https://github.com/lmaertin/techo5-lenovo/tree/main/tools/linux/iris).
 
 ## Notes
