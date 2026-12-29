@@ -34,9 +34,11 @@ With bootloader unlock:
 curl -sL https://raw.githubusercontent.com/lmaertin/iris-unlock/main/run.sh | sudo bash -s -- --unlock-bootloader
 ```
 
-**Requires Linux.** The Amlogic USB burn-mode protocol does not work reliably on
-macOS. The script installs pyamlboot automatically in a temporary Python venv.
-Start the script, then plug in power — it catches the burn window by itself.
+**Requires Linux** (tested on CachyOS / Arch). The Amlogic USB burn-mode protocol
+does not work reliably on macOS. The script installs
+[pyamlboot](https://github.com/superna9999/pyamlboot) from GitHub (the PyPI
+release is incomplete) and `mtd-utils` automatically. Start the script, then
+plug in power — it catches the burn window by itself.
 
 See [HOWTO.md](HOWTO.md) for the full step-by-step guide.
 
@@ -44,13 +46,16 @@ See [HOWTO.md](HOWTO.md) for the full step-by-step guide.
 
 If you prefer to set things up yourself:
 
-```
-pip install pyamlboot
+```bash
+pip install "git+https://github.com/superna9999/pyamlboot.git"
 sudo python3 iris_unlock.py                        # root only
 sudo python3 iris_unlock.py --unlock-bootloader    # root + unlock bootloader
 ```
 
-Requires Linux, Python 3.6+ and USB access to the device in burn mode (`1b8e:c003`).
+Requires Linux, Python 3.6+, `mtd-utils` (for `mkfs.ubifs`) and USB access to
+the device in burn mode (`1b8e:c003`). pyamlboot must be installed from GitHub —
+the PyPI release (1.0.0) is missing the `bulkCmd` method needed for the
+burn-mode command protocol.
 
 ## After unlocking
 

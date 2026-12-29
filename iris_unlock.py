@@ -10,9 +10,10 @@ The script does not flash the system partition and is intended for
 CD-4N342Y; for the Google model (CD-4N341Y) see luna-clockd.
 
 Requirements:
+  - Linux (tested on CachyOS / Arch)
   - Python 3.6+
-  - pyamlboot: pip install pyamlboot
-  - Linux with USB access to the device
+  - pyamlboot from GitHub: pip install "git+https://github.com/superna9999/pyamlboot.git"
+  - mtd-utils (for mkfs.ubifs)
 
 Usage:
   1. Unplug the clock from power
