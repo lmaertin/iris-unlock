@@ -6,7 +6,7 @@
 
 This guide gets you from a sealed clock to `adb shell` as root, and optionally unlocks the bootloader so you can flash custom boot/system images via fastboot. The method writes a valid data partition via the Amlogic USB burn mode — no system partition changes, fully reversible with a factory reset.
 
-> **Note:** This is for the **Alexa model (CD-4N342Y)** only. The Google Assistant model (CD-4N341Y, "Luna") uses different firmware and a different unlock method — they are not compatible.
+> **Note:** This is for the **Alexa model (CD-4N342Y)** only. For the Google Assistant model (CD-4N341Y, "Luna"), see [luna-clockd](https://github.com/lmaertin/luna-clockd).
 
 Tested on Linux. Requires soldering 4 wires (or a pogo-pin adapter).
 
@@ -307,4 +307,4 @@ The clock runs Buildroot Linux with an OverlayFS setup:
 | Audio | AD82128 (ESMT) amplifier at I2C 0x2d |
 | USB | Composite: RNDIS + ADB (`18d1:4e26`) |
 
-**Compatibility:** This guide is for the Alexa model **CD-4N342Y** with Amlogic A113X. The Google Assistant model **CD-4N341Y** ("Luna") is a sister device with different firmware — this unlock is **not compatible** with it.
+**Compatibility:** This guide is for the Alexa model **CD-4N342Y** with Amlogic A113X. For the Google Assistant model **CD-4N341Y** ("Luna"), see [luna-clockd](https://github.com/lmaertin/luna-clockd).

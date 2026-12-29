@@ -7,8 +7,8 @@ for fastboot flashing. Pure [pyamlboot](https://github.com/superna9999/pyamlboot
 no vendor tools, no additional hardware beyond soldering 4 test pads.
 
 > **Not for the Google model.** The Google Assistant version (CD-4N341Y, "Luna")
-> uses different firmware and a different unlock method. This tool targets the
-> Alexa model only.
+> uses different firmware and a different unlock method. See
+> [luna-clockd](https://github.com/lmaertin/luna-clockd) for the Google model.
 
 ## What it does
 
