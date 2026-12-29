@@ -70,9 +70,7 @@ The install scripts, board hooks and support files live in
 
 ## License
 
-No rights reserved: dedicated to the public domain under
-[CC0 1.0](LICENSE) (where that isn't possible, CC0's fallback license grants
-everything). Use, change and share it however you like, no credit needed.
+[MIT](LICENSE)
 
 ## Disclaimer
 

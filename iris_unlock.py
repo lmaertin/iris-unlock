@@ -37,7 +37,7 @@ The script:
   - Sets bootcmd to normal boot and waits for USB ID 18d1:4e26
   - With --unlock-bootloader: sets lock=00000000 before saveenv
 
-License: MIT — use at your own risk.
+License: MIT
 """
 
 import sys, os, time, tempfile, subprocess, struct, argparse
