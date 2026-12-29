@@ -76,10 +76,10 @@ if [ -z "$PYTHON" ]; then
 fi
 echo "    python: $($PYTHON --version)"
 
-# Set up venv with pyamlboot
+# Set up venv with pyamlboot (from git — PyPI release lacks bulkCmd)
 echo "--- Setting up Python environment..."
 "$PYTHON" -m venv "$WORK/venv"
-"$WORK/venv/bin/pip" install --quiet pyamlboot
+"$WORK/venv/bin/pip" install --quiet "git+https://github.com/superna9999/pyamlboot.git"
 
 # Download the unlock script
 echo "--- Downloading iris-unlock..."
