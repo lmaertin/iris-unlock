@@ -7,11 +7,13 @@
 set -euo pipefail
 
 REPO_URL="https://raw.githubusercontent.com/lmaertin/iris-unlock/main"
-WORK=$(mktemp -d /tmp/iris-unlock.XXXXXX)
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/iris-unlock.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
+OS=$(uname -s)
 
 echo "=== iris-unlock ==="
 echo "    work dir: $WORK"
+echo "    platform: $OS"
 
 # Check root
 if [ "$(id -u)" -ne 0 ]; then
@@ -19,31 +21,21 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-# Check Linux
-if [ "$(uname -s)" != "Linux" ]; then
-    echo "ERROR: Linux required (Amlogic USB burn mode)."
+# Check platform
+if [ "$OS" != "Linux" ] && [ "$OS" != "Darwin" ]; then
+    echo "ERROR: Linux or macOS required."
     exit 1
 fi
 
-# Install mtd-utils (mkfs.ubifs)
-if ! command -v mkfs.ubifs >/dev/null 2>&1; then
-    echo "--- Installing mtd-utils..."
-    if command -v apt-get >/dev/null 2>&1; then
-        apt-get install -y mtd-utils
-    elif command -v pacman >/dev/null 2>&1; then
-        pacman -S --noconfirm mtd-utils
-    elif command -v dnf >/dev/null 2>&1; then
-        dnf install -y mtd-utils
-    elif command -v apk >/dev/null 2>&1; then
-        apk add mtd-utils
-    else
-        echo "ERROR: cannot install mtd-utils automatically."
-        echo "       Install it manually: mkfs.ubifs is required."
-        exit 1
+# macOS: ensure libusb is available for pyamlboot
+if [ "$OS" = "Darwin" ] && command -v brew >/dev/null 2>&1; then
+    if ! brew list libusb >/dev/null 2>&1; then
+        echo "--- Installing libusb via Homebrew..."
+        sudo -u "${SUDO_USER:-$(logname)}" brew install libusb 2>/dev/null || true
     fi
 fi
 
-# Find or install Python 3
+# Find Python 3
 PYTHON=""
 for p in python3 python; do
     if command -v "$p" >/dev/null 2>&1 && "$p" -c "import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)" 2>/dev/null; then
@@ -62,9 +54,10 @@ echo "--- Setting up Python environment..."
 "$PYTHON" -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet pyamlboot
 
-# Download the unlock script
-echo "--- Downloading iris_unlock.py..."
+# Download the unlock script and UBIFS image
+echo "--- Downloading iris-unlock..."
 curl -sL "$REPO_URL/iris_unlock.py" -o "$WORK/iris_unlock.py"
+curl -sL "$REPO_URL/overlay.ubifs.gz" -o "$WORK/overlay.ubifs.gz"
 
 # Run
 echo "--- Starting unlock..."

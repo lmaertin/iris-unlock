@@ -12,9 +12,7 @@ CD-4N342Y; for the Google model (CD-4N341Y) see luna-clockd.
 Requirements:
   - Python 3.6+
   - pyamlboot: pip install pyamlboot
-  - mtd-utils: mkfs.ubifs
-  - usbutils: lsusb
-  - Linux host with USB
+  - Linux or macOS with USB access to the device
 
 Usage:
   1. Unplug the clock from power
@@ -40,8 +38,8 @@ The script:
 License: MIT
 """
 
-import sys, os, time, tempfile, subprocess, struct, argparse
-import shutil
+import sys, os, time, subprocess, struct, argparse, platform
+import shutil, gzip
 
 try:
     from pyamlboot import pyamlboot
@@ -82,6 +80,9 @@ case "$1" in
 esac
 """
 
+UBIFS_IMAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "overlay.ubifs.gz")
+
+
 
 def log(msg):
     print("[*] %s" % msg, flush=True)
@@ -105,50 +106,38 @@ def cmd(soc, c, wait=2):
 
 
 def build_ubifs_image():
-    log("Building UBIFS image...")
-    tmpdir = tempfile.mkdtemp(prefix="clock_overlay_")
-    rootd = os.path.join(tmpdir, "root")
-    initd = os.path.join(rootd, "upper", "etc", "init.d")
-    workd = os.path.join(rootd, "work")
-    os.makedirs(initd)
-    os.makedirs(workd)
-
-    for name, content in [
-        ("S01adbd", ADBD_INIT),
-        ("S04disable_rndis", DISABLE_RNDIS),
-    ]:
-        path = os.path.join(initd, name)
-        with open(path, "wb") as f:
-            f.write(content)
-        os.chmod(path, 0o755)
-
-    outfile = os.path.join(tmpdir, "overlay.ubifs")
-    try:
-        subprocess.check_call([
-            "mkfs.ubifs",
-            "-r", rootd,
-            "-m", "4096",
-            "-e", "253952",
-            "-c", "2048",
-            "-o", outfile,
-        ], stdout=subprocess.DEVNULL)
-    except FileNotFoundError:
-        print("ERROR: mkfs.ubifs not found. Install mtd-utils:")
-        print("  Debian/Ubuntu: sudo apt install mtd-utils")
-        print("  Arch:          sudo pacman -S mtd-utils")
+    if not os.path.isfile(UBIFS_IMAGE):
+        print("ERROR: %s not found." % UBIFS_IMAGE)
+        print("       It should be next to iris_unlock.py.")
         sys.exit(1)
-    except subprocess.CalledProcessError as exc:
-        print("ERROR: mkfs.ubifs failed with exit status %d" % exc.returncode)
-        sys.exit(1)
-
-    with open(outfile, "rb") as f:
-        data = f.read()
-
-    # Cleanup
-    shutil.rmtree(tmpdir, ignore_errors=True)
-
+    log("Loading UBIFS image from %s..." % os.path.basename(UBIFS_IMAGE))
+    with open(UBIFS_IMAGE, "rb") as f:
+        data = gzip.decompress(f.read())
     log("UBIFS image: %d bytes (%.1f MB)" % (len(data), len(data) / 1024 / 1024))
     return data
+
+
+
+def _check_usb_device(vid_pid):
+    if shutil.which("lsusb"):
+        try:
+            out = subprocess.check_output(
+                ["lsusb"], stderr=subprocess.STDOUT, timeout=3
+            ).decode("utf-8", errors="replace")
+            return vid_pid in out
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            return False
+    if platform.system() == "Darwin":
+        try:
+            out = subprocess.check_output(
+                ["system_profiler", "SPUSBDataType"],
+                stderr=subprocess.STDOUT, timeout=10
+            ).decode("utf-8", errors="replace")
+            v, p = vid_pid.split(":")
+            return ("0x" + v) in out and ("0x" + p) in out
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            return False
+    return False
 
 
 def wait_for_expected_device(timeout=90):
@@ -156,16 +145,9 @@ def wait_for_expected_device(timeout=90):
     deadline = time.time() + timeout
 
     while time.time() < deadline:
-        try:
-            usb_output = subprocess.check_output(
-                ["lsusb"], stderr=subprocess.STDOUT, timeout=3
-            ).decode("utf-8", errors="replace")
-            if "18d1:4e26" in usb_output:
-                log("USB ADB gadget detected (18d1:4e26)")
-                return True
-        except (subprocess.TimeoutExpired, subprocess.CalledProcessError, FileNotFoundError):
-            pass
-
+        if _check_usb_device("18d1:4e26"):
+            log("USB ADB gadget detected (18d1:4e26)")
+            return True
         time.sleep(2)
 
     log("Timed out waiting for USB device 18d1:4e26")
@@ -251,17 +233,7 @@ def wait_for_device():
 
 
 def check_dependencies():
-    missing = []
-
-    if not shutil.which("lsusb"):
-        missing.append(("lsusb", "Debian/Ubuntu: sudo apt install usbutils\n  Arch: sudo pacman -S usbutils"))
-
-    if missing:
-        print("ERROR: Missing required command-line tools:")
-        for name, instructions in missing:
-            print("  - %s" % name)
-            print("    %s" % instructions)
-        sys.exit(1)
+    pass
 
 
 def unlock_bootloader(soc):
@@ -437,7 +409,8 @@ def main():
     print()
     log("DONE! You can now check manually:")
     print()
-    print("    lsusb | grep 18d1:4e26")
+    if shutil.which("lsusb"):
+        print("    lsusb | grep 18d1:4e26")
     print("    adb devices")
     print("    adb shell")
     print()
