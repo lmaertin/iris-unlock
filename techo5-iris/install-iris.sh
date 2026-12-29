@@ -167,6 +167,10 @@ adb shell "mkdir -p /rom/tuning"
 adb push "$SCRIPT_DIR/speaker/EQ_100.cfg" /rom/tuning/EQ_100.cfg
 adb push "$SCRIPT_DIR/speaker/MBCL.cfg" /rom/tuning/MBCL.cfg
 
+echo "    Pushing SSH (dropbear)..."
+adb push "$SCRIPT_DIR/ssh/bin/dropbearmulti" /rom/usr/sbin/dropbearmulti
+adb shell "chmod 755 /rom/usr/sbin/dropbearmulti"
+
 echo "    Pushing AirPlay binaries and libraries..."
 adb shell "mkdir -p /rom/usr/sbin /rom/usr/bin /rom/usr/local/bin /rom/usr/lib/airplay"
 adb push "$SCRIPT_DIR/airplay/bin/avahi-daemon" /rom/usr/sbin/avahi-daemon

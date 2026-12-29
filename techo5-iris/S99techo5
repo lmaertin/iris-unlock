@@ -38,6 +38,32 @@ setup_bluetooth() {
     fi
 }
 
+setup_ssh() {
+    # dropbearmulti provides dropbear + dropbearkey in one binary
+    if [ -f /rom/usr/sbin/dropbearmulti ]; then
+        ln -sf /rom/usr/sbin/dropbearmulti /usr/sbin/dropbearmulti
+        ln -sf /rom/usr/sbin/dropbearmulti /usr/sbin/dropbear
+        ln -sf /rom/usr/sbin/dropbearmulti /usr/sbin/dropbearkey
+    fi
+    # Slot marker: tells echod this is a slot boot where SSH is available
+    mkdir -p /run/techo5
+    touch /run/techo5/slot
+    # Host keys directory on persistent storage
+    mkdir -p /data/techo5-linux/dropbear
+    chmod 700 /data/techo5-linux/dropbear
+    ln -sf /data/techo5-linux/dropbear /etc/dropbear 2>/dev/null
+    # Pre-generate host keys so dropbear starts without delay
+    for kt in rsa ecdsa ed25519; do
+        kf="/data/techo5-linux/dropbear/dropbear_${kt}_host_key"
+        [ -f "$kf" ] || dropbearkey -t $kt -f "$kf" >/dev/null 2>&1
+    done
+    # SSH keys directory and symlink so dropbear finds authorized_keys
+    mkdir -p /data/misc/echolocal/ssh
+    chmod 700 /data/misc/echolocal/ssh
+    mkdir -p /root
+    ln -sfn /data/misc/echolocal/ssh /root/.ssh
+}
+
 setup_airplay() {
     # avahi user and group (needed by avahi-daemon to drop root privileges)
     if ! grep -q "^avahi:" /etc/passwd 2>/dev/null; then
@@ -97,6 +123,9 @@ start() {
 
     echo "techo5: starting Bluetooth audio..."
     setup_bluetooth
+
+    echo "techo5: setting up SSH..."
+    setup_ssh
 
     echo "techo5: setting up AirPlay..."
     setup_airplay
