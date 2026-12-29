@@ -11,6 +11,20 @@ WORK=$(mktemp -d "${TMPDIR:-/tmp}/iris-unlock.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 OS=$(uname -s)
 
+# Read from terminal even when piped
+ask_yn() {
+    local prompt="$1"
+    if [ -t 0 ]; then
+        read -rp "$prompt [y/N] " yn
+    elif [ -e /dev/tty ]; then
+        printf "%s [y/N] " "$prompt" >/dev/tty
+        read -r yn </dev/tty
+    else
+        yn="n"
+    fi
+    case "$yn" in [yY]*) return 0 ;; *) return 1 ;; esac
+}
+
 echo "=== iris-unlock ==="
 echo "    work dir: $WORK"
 echo "    platform: $OS"
@@ -27,11 +41,49 @@ if [ "$OS" != "Linux" ] && [ "$OS" != "Darwin" ]; then
     exit 1
 fi
 
-# macOS: ensure libusb is available for pyamlboot
-if [ "$OS" = "Darwin" ] && command -v brew >/dev/null 2>&1; then
-    if ! brew list libusb >/dev/null 2>&1; then
-        echo "--- Installing libusb via Homebrew..."
-        sudo -u "${SUDO_USER:-$(logname)}" brew install libusb 2>/dev/null || true
+# --- Collect missing dependencies ---
+NEED_LIBUSB=0
+NEED_MTDUTILS=0
+
+if [ "$OS" = "Darwin" ]; then
+    BREW_USER="${SUDO_USER:-$(logname)}"
+    if ! sudo -u "$BREW_USER" brew list libusb >/dev/null 2>&1; then
+        NEED_LIBUSB=1
+    else
+        echo "    libusb: installed"
+    fi
+elif [ "$OS" = "Linux" ]; then
+    if ! command -v mkfs.ubifs >/dev/null 2>&1; then
+        NEED_MTDUTILS=1
+        echo "    mkfs.ubifs: not found (will use pre-built image)"
+    fi
+fi
+
+# --- Ask before installing anything ---
+if [ "$NEED_LIBUSB" -eq 1 ]; then
+    if command -v brew >/dev/null 2>&1 || sudo -u "$BREW_USER" command -v brew >/dev/null 2>&1; then
+        if ask_yn "Install libusb via Homebrew? (required for USB access)"; then
+            sudo -u "$BREW_USER" brew install libusb || echo "    WARNING: brew install failed — pyamlboot may not find libusb."
+        else
+            echo "    Skipping — pyamlboot may fail without libusb."
+        fi
+    else
+        echo "    WARNING: Homebrew not found — install libusb manually if pyamlboot fails."
+    fi
+fi
+
+if [ "$NEED_MTDUTILS" -eq 1 ]; then
+    PKG_CMD=""
+    if command -v apt-get >/dev/null 2>&1; then PKG_CMD="apt-get install -y mtd-utils"
+    elif command -v pacman >/dev/null 2>&1; then PKG_CMD="pacman -S --noconfirm mtd-utils"
+    elif command -v dnf >/dev/null 2>&1; then PKG_CMD="dnf install -y mtd-utils"
+    elif command -v apk >/dev/null 2>&1; then PKG_CMD="apk add mtd-utils"
+    fi
+
+    if [ -n "$PKG_CMD" ]; then
+        if ask_yn "Install mtd-utils? (optional — builds UBIFS from source instead of using pre-built image)"; then
+            $PKG_CMD
+        fi
     fi
 fi
 
