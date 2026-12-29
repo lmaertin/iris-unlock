@@ -315,13 +315,22 @@ def confirm_compatible_model():
     print("but it cannot distinguish CD-4N342Y from other compatible-looking devices.")
     print()
 
-    if not sys.stdin.isatty():
+    try:
+        tty = open("/dev/tty", "r")
+    except OSError:
+        tty = None
+
+    if tty is None and not sys.stdin.isatty():
         print("ERROR: Interactive confirmation is required.")
         print("Run this script directly in a terminal and confirm the exact model.")
         sys.exit(1)
 
     try:
-        answer = input("Is the attached device exactly CD-4N342Y? [yes/no]: ").strip().lower()
+        if tty:
+            print("Is the attached device exactly CD-4N342Y? [yes/no]: ", end="", flush=True)
+            answer = tty.readline().strip().lower()
+        else:
+            answer = input("Is the attached device exactly CD-4N342Y? [yes/no]: ").strip().lower()
     except (EOFError, KeyboardInterrupt):
         print("\nAborted: compatible model was not confirmed.")
         sys.exit(0)
