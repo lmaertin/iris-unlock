@@ -7,7 +7,7 @@ ADB root access through a data-overlay, and optionally unlocks the
 bootloader so partitions can be flashed via fastboot.
 
 The script does not flash the system partition and is intended for
-CD-4N342Y; it is not for CD-4N341Y.
+CD-4N342Y; for the Google model (CD-4N341Y) see luna-clockd.
 
 Requirements:
   - Python 3.6+
