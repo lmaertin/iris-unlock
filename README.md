@@ -37,16 +37,24 @@ sudo python3 iris_unlock.py --unlock       # root + unlock bootloader
 Start the script, then plug in power. It catches the burn window by itself.
 See [HOWTO.md](HOWTO.md) for the full step-by-step guide.
 
-## Installing techo5
+## Installing TECHO5
 
-After unlocking, install [techo5](https://github.com/HuskerMinion/techo5-dot)
+After unlocking, install [TECHO5 for Lenovo](https://github.com/lmaertin/techo5-lenovo)
 to turn the clock into a Home Assistant voice satellite:
 
-```
-./techo5-iris/install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork" --wifi-pass "secret"
+```bash
+git clone https://github.com/lmaertin/techo5-lenovo.git
+cd techo5-lenovo/tools/linux/iris
+./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork" --wifi-pass "secret"
 ```
 
-See [techo5-iris/README.md](techo5-iris/README.md) for details.
+See the [install guide](https://github.com/lmaertin/techo5-lenovo/blob/main/docs/install-iris.md)
+and the [Iris board README](https://github.com/lmaertin/techo5-lenovo/blob/main/tools/linux/iris/README.md)
+for details.
+
+The techo5-iris sources in this repository are a reference copy; the canonical
+install scripts and support files live in
+[techo5-lenovo/tools/linux/iris/](https://github.com/lmaertin/techo5-lenovo/tree/main/tools/linux/iris).
 
 ## Notes
 
